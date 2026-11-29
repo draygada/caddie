@@ -31,5 +31,5 @@ The deployed app shows holes 10, 11 and 12 in all three modes with our own playe
 ## Pitfalls
 
 - Yards: the STMax screen is in yards by default; a missed conversion makes every club 9% short.
-- The sample `player.json` and the untracked hole 11 bundle in the working tree are from the sample player; this part overwrites them, so do not commit them before slice 5.
+- The committed `player.json` and the drop bundles for holes 10, 11 and 12 are the sample player's, shipped by part 23 for phone testing; slice 5 overwrites all of them.
 - Hole 12 has not been solved before; if a sweep takes over 10 s, follow the numba rule in `solver/CLAUDE.md`.
