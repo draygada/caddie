@@ -100,3 +100,22 @@ describe('loadBundle', () => {
     expect(calls.length).toBeGreaterThan(0)
   })
 })
+
+describe('shipped bundles (part 23)', () => {
+  const shipped = JSON.parse(readFileSync(join(DATA_DIR, 'player.json'), 'utf8')) as { clubs: Record<string, unknown> }
+
+  it.each([10, 11, 12])('hole %i loads in drop mode with rows x cols entries per file', async (hole) => {
+    stubFetch()
+    const b = await loadBundle(hole, 'drop')
+    const n = b.meta.rows * b.meta.cols
+    expect(String(b.meta.hole)).toBe(String(hole))
+    expect(b.meta.penalty_mode).toBe('drop')
+    expect([b.lie.length, b.value.length, b.club.length, b.dir.length]).toEqual([n, n, n, n])
+  })
+
+  it.each([10, 11, 12])('every club of hole %i exists in the shipped player.json', async (hole) => {
+    stubFetch()
+    const b = await loadBundle(hole, 'drop')
+    expect(b.meta.clubs.filter((c) => !(c in shipped.clubs))).toEqual([])
+  })
+})
