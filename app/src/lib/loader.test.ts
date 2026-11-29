@@ -30,13 +30,20 @@ function stubFetch(missing: string[] = []) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+describe('toyPlayerDoc (part 23)', () => {
+  it('reads the toy player from the toy folder, whatever player.json ships', () => {
+    const toy = JSON.parse(readFileSync(join(DATA_DIR, 'toy', 'player.json'), 'utf8'))
+    expect(toyPlayerDoc()).toEqual(toy)
+    expect(toyPlayerDoc().club_order).toEqual(['test7i'])
+  })
+})
+
 describe('loadPlayer', () => {
   it('fetches base/player.json and parses it', async () => {
     const calls = stubFetch()
     const player = await loadPlayer()
     expect(calls).toEqual(['/data/player.json'])
-    expect(player).toEqual(toyPlayerDoc())
-    expect(player.club_order).toEqual(['test7i'])
+    expect(player).toEqual(JSON.parse(readFileSync(join(DATA_DIR, 'player.json'), 'utf8')))
   })
 
   it('honours a custom base', async () => {

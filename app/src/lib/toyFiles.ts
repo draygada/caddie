@@ -11,8 +11,9 @@ export function toyFile(name: string, hole = 'toy', mode: Mode = 'drop'): Buffer
   return readFileSync(join(DATA_DIR, hole, mode, name))
 }
 
+/** The one-club toy player. It lives beside the toy bundle (part 23), not in the shipped player.json. */
 export function toyPlayerDoc(): Player {
-  return JSON.parse(readFileSync(join(DATA_DIR, 'player.json'), 'utf8')) as Player
+  return JSON.parse(readFileSync(join(DATA_DIR, 'toy', 'player.json'), 'utf8')) as Player
 }
 
 /** A fresh ArrayBuffer at byte offset 0, as `Response.arrayBuffer()` would give. */
