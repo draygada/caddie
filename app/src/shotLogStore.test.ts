@@ -87,7 +87,7 @@ describe('finishShot', () => {
   })
 
   it('"On the green" closes the last shot at the ball', () => {
-    useStore.getState().finishShot('green')
+    useStore.getState().finishShot('green', T0)
     const [shot] = log()
     expect(shot.end).toEqual({ x: 27.5, y: 44 })
     expect(shot.endAcc).toBe(0)
@@ -96,15 +96,15 @@ describe('finishShot', () => {
   })
 
   it('"Penalty" closes it as a penalty', () => {
-    useStore.getState().finishShot('penalty')
+    useStore.getState().finishShot('penalty', T0)
     expect(log()[0].outcome).toBe('penalty')
     expect(log()[0].end).toEqual({ x: 27.5, y: 44 })
   })
 
   it('does nothing when no shot is open', () => {
-    useStore.getState().finishShot('green')
+    useStore.getState().finishShot('green', T0)
     const before = useStore.getState().logs
-    useStore.getState().finishShot('penalty')
+    useStore.getState().finishShot('penalty', T0)
     expect(useStore.getState().logs).toBe(before)
   })
 })

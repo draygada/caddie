@@ -30,13 +30,20 @@ function stubFetch(missing: string[] = []) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+describe('toyPlayerDoc (part 23)', () => {
+  it('reads the toy player from the toy folder, whatever player.json ships', () => {
+    const toy = JSON.parse(readFileSync(join(DATA_DIR, 'toy', 'player.json'), 'utf8'))
+    expect(toyPlayerDoc()).toEqual(toy)
+    expect(toyPlayerDoc().club_order).toEqual(['test7i'])
+  })
+})
+
 describe('loadPlayer', () => {
   it('fetches base/player.json and parses it', async () => {
     const calls = stubFetch()
     const player = await loadPlayer()
     expect(calls).toEqual(['/data/player.json'])
-    expect(player).toEqual(toyPlayerDoc())
-    expect(player.club_order).toEqual(['test7i'])
+    expect(player).toEqual(JSON.parse(readFileSync(join(DATA_DIR, 'player.json'), 'utf8')))
   })
 
   it('honours a custom base', async () => {
@@ -91,5 +98,34 @@ describe('loadBundle', () => {
     })
     await expect(loadBundle('toy', 'drop')).rejects.toThrow(/club\.u8.*7.*100/)
     expect(calls.length).toBeGreaterThan(0)
+  })
+})
+
+describe('shipped bundles (part 23)', () => {
+  const shipped = JSON.parse(readFileSync(join(DATA_DIR, 'player.json'), 'utf8')) as { clubs: Record<string, unknown> }
+
+  it.each([10, 11, 12])('hole %i loads in drop mode with rows x cols entries per file', async (hole) => {
+    stubFetch()
+    const b = await loadBundle(hole, 'drop')
+    const n = b.meta.rows * b.meta.cols
+    expect(String(b.meta.hole)).toBe(String(hole))
+    expect(b.meta.penalty_mode).toBe('drop')
+    expect([b.lie.length, b.value.length, b.club.length, b.dir.length]).toEqual([n, n, n, n])
+  })
+
+  it.each([10, 11, 12])('every club of hole %i exists in the shipped player.json', async (hole) => {
+    stubFetch()
+    const b = await loadBundle(hole, 'drop')
+    expect(b.meta.clubs.filter((c) => !(c in shipped.clubs))).toEqual([])
+  })
+})
+
+describe('vercel.json (part 23)', () => {
+  it('does not cache /data as immutable, since part 19 replaces the files', () => {
+    const cfg = JSON.parse(readFileSync(join(DATA_DIR, '..', '..', '..', 'vercel.json'), 'utf8')) as {
+      headers: { source: string; headers: { key: string; value: string }[] }[]
+    }
+    const data = cfg.headers.find((h) => h.source === '/data/(.*)')
+    expect(data?.headers).toEqual([{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }])
   })
 })
