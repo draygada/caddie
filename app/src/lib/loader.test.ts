@@ -119,3 +119,13 @@ describe('shipped bundles (part 23)', () => {
     expect(b.meta.clubs.filter((c) => !(c in shipped.clubs))).toEqual([])
   })
 })
+
+describe('vercel.json (part 23)', () => {
+  it('does not cache /data as immutable, since part 19 replaces the files', () => {
+    const cfg = JSON.parse(readFileSync(join(DATA_DIR, '..', '..', '..', 'vercel.json'), 'utf8')) as {
+      headers: { source: string; headers: { key: string; value: string }[] }[]
+    }
+    const data = cfg.headers.find((h) => h.source === '/data/(.*)')
+    expect(data?.headers).toEqual([{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }])
+  })
+})
