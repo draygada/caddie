@@ -9,6 +9,9 @@ import { useEffect, useState } from 'react'
 import type { HoleBundle } from '../lib/types'
 import { type HoleId, type Screen, useStore } from '../store'
 
+/** The Caddie mark (part 24), served from public/. */
+export const HOME_LOGO = '/icons/logo.png'
+
 export const HOME_TAGLINE = 'The club and the aim with the fewest expected strokes, on holes 10 to 12 at Stanford.'
 
 export const MODES_ON_HOME: { screen: Exclude<Screen, 'home'>; where: string; title: string; body: string }[] = [
@@ -155,6 +158,7 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
           </button>
         </div>
         <header className="flex flex-1 flex-col justify-center gap-3 py-8">
+          <img src={HOME_LOGO} alt="" width={72} height={72} className="mb-2 h-[72px] w-[72px]" />
           <h1 className="leading-none" style={{ fontSize: 'var(--text-hero)', fontWeight: 700 }}>
             Caddie
           </h1>

@@ -1,7 +1,11 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { testBundle } from '../lib/testBundle'
-import { HOME_TAGLINE, MODES_ON_HOME, SETUP_HOLES, startBlocked, teeLabel } from './Home'
+import { DATA_DIR } from '../lib/toyFiles'
+import { HOME_LOGO, HOME_TAGLINE, MODES_ON_HOME, SETUP_HOLES, startBlocked, teeLabel } from './Home'
 
 describe('home page (part 21)', () => {
   it('offers exactly the two modes, simulate first', () => {
@@ -42,5 +46,12 @@ describe('setup step (part 21)', () => {
     expect(startBlocked(null, 11, null)).toBe('Loading hole 11')
     expect(startBlocked(b, 12, null)).toBe('Loading hole 12') // the old hole is still in the store
     expect(startBlocked(null, 12, 'fetch /data/12/drop/meta.json: 404')).toBe('Hole 12 is not ready yet')
+  })
+})
+
+describe('home logo (part 24)', () => {
+  it('points at a file that ships in public/', () => {
+    expect(HOME_LOGO).toBe('/icons/logo.png')
+    expect(existsSync(join(DATA_DIR, '..', HOME_LOGO))).toBe(true)
   })
 })
