@@ -3,7 +3,7 @@
  * and the two distances a golfer reads off a course app. Pure, no React.
  */
 import { TEE_ONLY_CLUBS } from './rollout'
-import { pinBearingDeg } from './shot'
+import { lieMaxTotal, lieRollFrom, pinBearingDeg } from './shot'
 import type { HoleBundle, Lie, LieName, Player, XY } from './types'
 
 /** The aim returns to the caddie's once the ball has moved this far from where it was set. */
@@ -17,12 +17,15 @@ export function allowedClubs(player: Player, lie: Lie): string[] {
   return bag.length > 0 ? bag : player.club_order
 }
 
-/** Where a club finishes on average from `lie`: mean carry plus mean roll, with that lie's multipliers. */
+/**
+ * Where a club finishes on average from `lie`: mean carry plus mean roll, with that lie's
+ * multipliers, within the lie's cap on carry plus roll (part 32).
+ */
 export function meanTotalM(player: Player, club: string, lie: Lie): number {
   const c = player.clubs[club]
   if (!c) throw new Error(`player has no club ${club}`)
   const mult = player.lie[LIE_NAMES[lie] ?? 'fairway']
-  return c.mu_c * mult.carry + c.mu_r * mult.roll
+  return Math.min(c.mu_c * mult.carry + c.mu_r * lieRollFrom(mult), lieMaxTotal(mult))
 }
 
 /** The allowed club whose mean total from `lie` is closest to `distM`. */

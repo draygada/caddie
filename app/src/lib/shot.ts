@@ -5,7 +5,7 @@
  */
 import { cellOf, centreOf } from './grid'
 import { normal } from './rng'
-import type { HoleBundle, Lie, LieName, Mode, Player, XY } from './types'
+import type { HoleBundle, Lie, LieMultipliers, LieName, Mode, Player, XY } from './types'
 
 /** Mishit mixture mean, fixed in the solver (dispersion.MISHIT_MEAN). */
 export const MISHIT_MEAN = -2
@@ -44,6 +44,21 @@ export function rollMultiplier(player: Player, landingLie: Lie): number {
     default:
       return 0
   }
+}
+
+/** Part 32: mishit probability from a lie, the lie's `p` when it sets one, else the club's. */
+export function lieP(clubP: number, mult: LieMultipliers): number {
+  return mult.p ?? clubP
+}
+
+/** Part 32: roll multiplier for shots played from a lie (`roll_from`, default `roll`). */
+export function lieRollFrom(mult: LieMultipliers): number {
+  return mult.roll_from ?? mult.roll
+}
+
+/** Part 32: cap on carry plus roll from a lie in meters, Infinity when there is none. */
+export function lieMaxTotal(mult: LieMultipliers): number {
+  return mult.max_total_m ?? Infinity
 }
 
 /** Bearing from `p` to the pin in degrees, 0 along +y, positive to the right. */
@@ -172,7 +187,7 @@ export function clearAim(b: HoleBundle, player: Player, from: XY, lie: Lie, club
   const params = player.clubs[club]
   if (!params) return dirDeg
   const mult = player.lie[FROM_LIE_NAME[lie] ?? 'fairway']
-  const carry = params.mu_c * mult.carry
+  const carry = Math.min(params.mu_c * mult.carry, lieMaxTotal(mult))
   const spread = params.sigma_theta_deg * mult.sigma
   // The mean flight is the aim plus the club's offset (part 28).
   const bearing = pinBearingDeg(b, from) + (params.mu_theta_deg ?? 0)
@@ -263,15 +278,17 @@ export function sampleShot(
   const u = rng()
   const xZ = normal(rng)
   const rollZ = normal(rng)
-  const xmix = u < params.p ? xZ + MISHIT_MEAN : xZ
+  const xmix = u < lieP(params.p, mult) ? xZ + MISHIT_MEAN : xZ
   // The offset is the golfer's, so the lie does not scale it (part 28).
   const theta = (params.mu_theta_deg ?? 0) + params.sigma_theta_deg * mult.sigma * thetaZ
-  const carry = params.mu_c * mult.carry * (1 + params.sigma_d * mult.sigma * xmix)
+  const cap = lieMaxTotal(mult)
+  const carry = Math.min(params.mu_c * mult.carry * (1 + params.sigma_d * mult.sigma * xmix), cap)
   const bearing = pinBearingDeg(b, from)
   const a = ((bearing + dir_deg + theta) * Math.PI) / 180
   const land = { x: from.x + carry * Math.sin(a), y: from.y + carry * Math.cos(a) }
   const landLie = locate(b, land).lie
-  const roll = (params.mu_r + params.sigma_r * rollZ) * mult.roll * rollMultiplier(player, landLie)
+  const rawRoll = (params.mu_r + params.sigma_r * rollZ) * lieRollFrom(mult) * rollMultiplier(player, landLie)
+  const roll = Math.min(rawRoll, Math.max(cap - carry, 0)) // part 32: carry plus roll within the cap
   const ua = ((bearing + dir_deg) * Math.PI) / 180
   let to = { x: land.x + roll * Math.sin(ua), y: land.y + roll * Math.cos(ua) }
   // Part 17: trees stop a ball that is below the canopy. Carry first, then the roll.

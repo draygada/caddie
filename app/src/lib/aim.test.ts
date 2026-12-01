@@ -125,3 +125,15 @@ describe('resolveAim', () => {
     expect(resolveAim(b, player, ball, 1, rec, null, 'driver').club).toBe('driver')
   })
 })
+
+describe('meanTotalM from a bunker under the part 32 rule', () => {
+  const p25: Player = {
+    ...player,
+    lie: { ...player.lie, bunker: { carry: 0.8, sigma: 1.6, roll: 0, roll_from: 1, p: 0.4, max_total_m: 106.07 } },
+  }
+  it('adds the full roll and caps carry plus roll at 106.07 m', () => {
+    expect(meanTotalM(p25, 'sw', 4)).toBeCloseTo(85 * 0.8 + 2, 9)
+    expect(meanTotalM(p25, '7i', 4)).toBeCloseTo(106.07, 9)
+    expect(meanTotalM(p25, '5h', 4)).toBeCloseTo(106.07, 9)
+  })
+})
