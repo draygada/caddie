@@ -35,7 +35,14 @@ export type LieName = 'tee' | 'fairway' | 'rough' | 'bunker'
 export interface LieMultipliers {
   carry: number
   sigma: number
+  /** Roll multiplier for a ball that lands on this lie. */
   roll: number
+  /** Part 25, shots played from this lie: roll multiplier (default `roll`). */
+  roll_from?: number
+  /** Part 25: mishit probability for every club, replacing the club's own `p`. */
+  p?: number
+  /** Part 25: cap on carry plus roll in meters; no cap when absent. */
+  max_total_m?: number
 }
 export interface Player {
   handicap: number

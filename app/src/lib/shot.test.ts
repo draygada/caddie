@@ -4,7 +4,7 @@ import fixture from '../../../docs/fixtures/shot_samples.json'
 import treeRays from '../../../docs/fixtures/tree_rays.json'
 import { cellOf } from './grid'
 import { mulberry32 } from './rng'
-import { clearAim, expectedPutts, firstTreeDistance, lowFlightM, sampleShot, TREE_STEP_BACK_M } from './shot'
+import { clearAim, expectedPutts, firstTreeDistance, lowFlightM, MISHIT_MEAN as MISHIT, sampleShot, TREE_STEP_BACK_M } from './shot'
 import { readToyBundle, toyPlayerDoc } from './toyFiles'
 import type { Lie, Mode } from './types'
 
@@ -291,5 +291,48 @@ describe('clearAim: a grid aim that is blocked from the exact ball position (par
     const boxed = { ...trees, lie: Uint8Array.from(treeRays.lie) }
     for (let r = 2; r <= 4; r++) for (let c = 4; c <= 6; c++) if (!(r === 3 && c === 5)) boxed.lie[r * 10 + c] = 8
     expect(clearAim(boxed, player, { x: 27.5, y: 17.5 }, 2, 'test7i', 0)).toBe(0)
+  })
+})
+
+describe('bunker shots under the part 25 rule', () => {
+  const bunker = fixture.bunker
+  const p25 = { ...player, lie: { ...player.lie, bunker: bunker.lie } }
+  const from = { x: bunker.from[0], y: bunker.from[1] }
+
+  it('reproduces the bunker parity case in shot_samples.json to 1e-3', () => {
+    const rng = mulberry32(fixture.seed)
+    for (const [x, y] of bunker.landings) {
+      const s = sampleShot(b, p25, from, 4, 'test7i', bunker.dir_deg, 'replay', rng)
+      expect(s.x).toBeCloseTo(x, 3)
+      expect(s.y).toBeCloseTo(y, 3)
+    }
+  })
+
+  it('never finishes past the cap on carry plus roll', () => {
+    const rng = mulberry32(7)
+    for (let k = 0; k < 500; k++) {
+      const s = sampleShot(b, p25, from, 4, 'test7i', 0, 'drop', rng)
+      if (s.reward !== -1) continue
+      expect(Math.hypot(s.x - from.x, s.y - from.y)).toBeLessThanOrEqual(bunker.lie.max_total_m + 1e-9)
+    }
+  })
+
+  it('mishits at the lie p, not the club p', () => {
+    // u = 0.3 is a mishit under p = 0.4 but not under the club p of 0.05
+    const seq = [0.5, 0.5, 0.3, 0.5, 0.5, 0.5, 0.5]
+    const uncapped = { ...p25, lie: { ...p25.lie, bunker: { ...bunker.lie, max_total_m: 1000 } } }
+    const flat = { ...uncapped, clubs: { test7i: { ...player.clubs.test7i, sigma_theta_deg: 0, mu_r: 0, sigma_r: 0 } } }
+    const s = sampleShot(b, flat, from, 4, 'test7i', 0, 'replay', () => seq.shift() ?? 0.5)
+    const z = Math.sqrt(-2 * Math.log(0.5)) * Math.cos(Math.PI)
+    const carry = 25 * 0.8 * (1 + 0.05 * 1.6 * (z + MISHIT))
+    expect(Math.hypot(s.x - from.x, s.y - from.y)).toBeCloseTo(carry, 9)
+  })
+
+  it('rolls by the landing lie: a bunker shot onto the fairway runs on', () => {
+    const noCap = { ...p25, lie: { ...p25.lie, bunker: { ...bunker.lie, max_total_m: 1000, p: 0 } } }
+    const flat = { ...noCap, clubs: { test7i: { ...player.clubs.test7i, sigma_theta_deg: 0, sigma_d: 0, mu_r: 3, sigma_r: 0 } } }
+    const s = sampleShot(b, flat, from, 4, 'test7i', 0, 'replay', mulberry32(1))
+    expect(s.lie).not.toBe(4)
+    expect(Math.hypot(s.x - from.x, s.y - from.y)).toBeCloseTo(25 * 0.8 + 3, 9)
   })
 })
