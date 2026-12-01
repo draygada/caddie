@@ -33,6 +33,7 @@ from caddie.mdp import (
     PenaltyMode,
     allowed_clubs,
     build_offset_tables,
+    lie_max_total,
     low_flight_m,
     make_draws,
     pin_bearing_deg,
@@ -190,7 +191,7 @@ def clear_dir_index(
         name = FROM_LIE_NAME.get(Lie(int(value)), "rough") if value in set(Lie) else "rough"
         mult = player.lie[name]
         here = from_lie == value
-        carry[here] = club.mu_c * mult["carry"]
+        carry[here] = min(club.mu_c * mult["carry"], lie_max_total(mult))  # part 32 cap
         spread[here] = club.sigma_theta_deg * mult["sigma"]
     reach = np.minimum(low_flight_m(carry), BLOCKED_FRACTION * carry + TREE_STEP_BACK_M)
     r, c = np.divmod(cells, hole.cols)

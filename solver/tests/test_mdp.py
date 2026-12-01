@@ -808,3 +808,89 @@ def test_exact_rule_lets_a_teed_shot_through_the_climb_but_not_the_descent():
     assert _exact(hole, 27.5, 2.5, 0.0, 25.0, 2.0, teed=False) == pytest.approx((27.5, 18.0))
     stopped = _exact(hole, 27.5, 2.5, 0.0, 20.0, 2.0, teed=True)  # lands at y 22.5, in the row
     assert stopped[1] < 20.0
+
+
+# part 32: bunker shots (higher mishit rate, distance cap, roll by the landing lie)
+
+BUNKER_32 = {
+    "carry": 0.8,
+    "sigma": 1.6,
+    "roll": 0.0,
+    "roll_from": 1.0,
+    "p": 0.40,
+    "max_total_m": 106.07,
+}
+
+
+def bunker_player(**override):
+    player = toy_player()
+    player.lie = {**player.lie, "bunker": {**BUNKER_32, **override}}
+    return player
+
+
+def test_bunker_defaults_match_the_contract():
+    from caddie.dispersion import BUNKER_MULTIPLIERS
+
+    assert BUNKER_MULTIPLIERS == BUNKER_32
+
+
+def test_bunker_mishit_share_follows_the_lie_p(draws):
+    c = club(p=0.05)
+    dx, dy, _ = landing_offsets(c, BUNKER_32, draws, 0.0)
+    expected = c.mu_c * 0.8 * (1.0 + c.sigma_d * 1.6 * draws.x(0.40))
+    assert np.allclose(np.hypot(dx, dy), expected)
+    assert not np.allclose(expected, c.mu_c * 0.8 * (1.0 + c.sigma_d * 1.6 * draws.x(c.p)))
+
+
+def test_a_lie_without_p_keeps_the_club_p(draws):
+    c = club(p=0.05)
+    dx, dy, _ = landing_offsets(c, UNIT_LIE, draws, 0.0)
+    assert np.allclose(np.hypot(dx, dy), c.mu_c * (1.0 + c.sigma_d * draws.x(c.p)))
+
+
+def test_bunker_carry_is_capped(draws):
+    hybrid = club(mu_c=190.0, sigma_d=0.07)
+    dx, dy, _ = landing_offsets(hybrid, BUNKER_32, draws, 0.0)
+    carry = np.hypot(dx, dy)
+    assert carry.max() <= 106.07 + 1e-9
+    assert np.isclose(carry.max(), 106.07)  # most long-club draws hit the cap
+    wedge = club(mu_c=25.0)
+    dxw, dyw, _ = landing_offsets(wedge, BUNKER_32, draws, 0.0)
+    assert np.hypot(dxw, dyw).max() < 106.07  # short shots are untouched
+
+
+def test_bunker_roll_comes_from_the_landing_lie_only(draws):
+    c = club()
+    _, _, roll = landing_offsets(c, BUNKER_32, draws, 0.0)
+    _, _, unit = landing_offsets(c, UNIT_LIE, draws, 0.0)
+    assert np.allclose(roll, unit)
+
+
+def test_step_batch_caps_carry_plus_roll_from_a_bunker(draws):
+    h = toy_hole(hazards=True)
+    player = bunker_player(max_total_m=12.0)
+    player.clubs[TOY_CLUB].mu_r = 8.0  # long roll, so the cap must cut it
+    t = build_offset_tables(player, draws)
+    from_idx = np.array([5 * h.cols + 4])  # bunker cell (5, 4)
+    nxt, _ = step_batch(h, player, from_idx, np.array([int(Lie.BUNKER)]), 0, DIR0, t, "drop")
+    x0, y0 = (4 + 0.5) * h.cell_m, (5 + 0.5) * h.cell_m
+    r, c = np.divmod(nxt[0], h.cols)
+    dist = np.hypot((c + 0.5) * h.cell_m - x0, (r + 0.5) * h.cell_m - y0)
+    assert dist.max() <= 12.0 + h.cell_m * np.sqrt(0.5)
+
+
+def test_step_batch_from_a_bunker_rolls_on_fairway(draws):
+    h = toy_hole(hazards=False)
+    h.lie[5, 4] = int(Lie.BUNKER)
+    from_idx = np.array([5 * h.cols + 4])
+    lie = np.array([int(Lie.BUNKER)])
+    rolling = bunker_player()
+    rolling.clubs[TOY_CLUB] = club(mu_c=10.0, sigma_theta=0.0, sigma_d=0.0, mu_r=6.0, sigma_r=0.0)
+    stuck = bunker_player(roll_from=0.0)
+    stuck.clubs = rolling.clubs
+    a, _ = step_batch(
+        h, rolling, from_idx, lie, 0, DIR0, build_offset_tables(rolling, draws), "drop"
+    )
+    b, _ = step_batch(h, stuck, from_idx, lie, 0, DIR0, build_offset_tables(stuck, draws), "drop")
+    # carry 8 m lands on fairway in row 7; a roll of 6 m takes it on to row 8
+    assert np.all(b[0] // h.cols == 7) and np.all(a[0] // h.cols == 8)

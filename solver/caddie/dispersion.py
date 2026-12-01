@@ -298,7 +298,19 @@ def fit_club(club: str, shots: np.ndarray, handicap: int, driver_mu_hint: float)
 
 # Root contract defaults, used when fewer than MIN_ROUGH_SHOTS rough rows exist.
 ROUGH_DEFAULTS: dict[str, float] = {"carry": 0.9, "sigma": 1.3, "roll": 0.5}
-BUNKER_MULTIPLIERS: dict[str, float] = {"carry": 0.8, "sigma": 1.6, "roll": 0.0}
+# Part 32. From a bunker: mishit p 0.40 for every club (the repository owner's choice; no
+# published rate exists), carry plus roll capped at 116 yd = 106.07 m, the median of the
+# 15-index rows from 150 to 209 yd in the Arccos fairway bunker table (Lou Stagner,
+# "Fairway Bunkers", newsletter #51, 15 March 2024), and roll set by the landing lie only.
+# "roll" stays 0: a ball that lands in a bunker does not roll.
+BUNKER_MULTIPLIERS: dict[str, float] = {
+    "carry": 0.8,
+    "sigma": 1.6,
+    "roll": 0.0,
+    "roll_from": 1.0,
+    "p": 0.40,
+    "max_total_m": 106.07,
+}
 MIN_ROUGH_SHOTS = 15
 
 

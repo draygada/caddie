@@ -294,3 +294,66 @@ def test_sample_sequence_chains_positions_and_is_seeded(toy_drop):
 def test_sample_sequence_on_the_green_is_empty(toy_drop):
     solution, hole, player = toy_drop
     assert sample_sequence(solution, hole, player, *hole.pin_xy, "drop", mulberry32(1)) == []
+
+
+# --- part 32: bunker shots ---------------------------------------------------------------------
+
+BUNKER_32 = {
+    "carry": 0.8,
+    "sigma": 1.6,
+    "roll": 0.0,
+    "roll_from": 1.0,
+    "p": 0.40,
+    "max_total_m": 106.07,
+}
+
+
+def test_sample_landing_from_a_bunker_uses_the_lie_p_cap_and_landing_roll():
+    hole, player = toy_hole(hazards=False), toy_player()
+    hole.lie[5, 4] = int(Lie.BUNKER)
+    player.lie = {**player.lie, "bunker": {**BUNKER_32, "max_total_m": 15.5}}
+    club = player.clubs[TOY_CLUB]
+    club.sigma_theta_deg = 0.0  # carry and roll on one line, so distances add
+    # u = 0.3: a mishit under p = 0.40, not under the club's p = 0.05
+    seq = iter([0.5, 0.5, 0.3, 0.5, 0.5, 0.5, 0.5])
+    rng = lambda: next(seq)  # noqa: E731
+    start = (22.5, 27.5)
+    shot = sample_landing(hole, player, club, start, Lie.BUNKER, 0.0, "replay", rng)
+    z = math.sqrt(-2 * math.log(0.5)) * math.cos(math.pi)
+    carry = club.mu_c * 0.8 * (1 + club.sigma_d * 1.6 * (z - 2.0))
+    land = math.hypot(shot["land"][0] - start[0], shot["land"][1] - start[1])
+    assert land == pytest.approx(carry)
+    total = math.hypot(shot["to"][0] - start[0], shot["to"][1] - start[1])
+    roll = club.mu_r + club.sigma_r * z  # landing on fairway: x1, and the from-lie is ignored
+    assert roll > 0 and carry < 15.5 < carry + roll  # the cap cuts the roll, not the carry
+    assert total == pytest.approx(15.5, abs=1e-6)
+
+
+def test_bunker_cap_holds_for_every_vectorised_shot():
+    from caddie.mdp import make_draws
+    from caddie.online import shots_from_point
+
+    hole, player = toy_hole(hazards=False), toy_player()
+    hole.lie[5, 4] = int(Lie.BUNKER)
+    player.lie = {**player.lie, "bunker": {**BUNKER_32, "max_total_m": 20.0}}
+    club = player.clubs[TOY_CLUB]
+    start = (22.5, 27.5)
+    nx, ny, _ = shots_from_point(
+        hole, player, *start, Lie.BUNKER, club, 0.0, make_draws(200), "drop"
+    )
+    assert np.hypot(nx - start[0], ny - start[1]).max() <= 20.0 + 1e-6
+
+
+def test_shot_samples_fixture_has_the_bunker_case():
+    doc = json.loads(FIXTURE_PATH.read_text())
+    b = doc["bunker"]
+    assert b["lie"]["p"] == 0.40 and b["lie"]["roll_from"] == 1.0 and b["lie"]["roll"] == 0.0
+    hole, player = toy_hole(), toy_player()
+    player.lie = {**player.lie, "bunker": b["lie"]}
+    club = player.clubs[TOY_CLUB]
+    rng = mulberry32(42)
+    start = tuple(b["from"])
+    for x, y in b["landings"]:
+        shot = sample_landing(hole, player, club, start, Lie.BUNKER, 0.0, "replay", rng)
+        assert [round(shot["to"][0], 4), round(shot["to"][1], 4)] == [x, y]
+        assert math.hypot(x - start[0], y - start[1]) <= b["lie"]["max_total_m"] + 1e-3
