@@ -245,7 +245,10 @@
     "bunker": {
       "carry": 0.8,
       "sigma": 1.6,
-      "roll": 0.0
+      "roll": 0.0,
+      "roll_from": 1.0,
+      "p": 0.4,
+      "max_total_m": 106.07
     }
   },
   "putting": {
