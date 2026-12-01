@@ -100,21 +100,44 @@ def aim_unit(dir_deg: float | np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return np.sin(b), np.cos(b)
 
 
+# Part 25: optional keys of a lie entry that apply to shots played from that lie.
+def lie_p(club: ClubParams, lie_mult: dict[str, float]) -> float:
+    """Mishit probability from this lie: the lie's ``p`` if it sets one, else the club's."""
+    return float(lie_mult.get("p", club.p))
+
+
+def lie_roll_from(lie_mult: dict[str, float]) -> float:
+    """Roll multiplier for shots played from this lie (``roll_from``, default ``roll``)."""
+    return float(lie_mult.get("roll_from", lie_mult["roll"]))
+
+
+def lie_max_total(lie_mult: dict[str, float]) -> float:
+    """Cap on carry plus roll for shots from this lie, in meters; inf when there is none."""
+    return float(lie_mult.get("max_total_m", math.inf))
+
+
+def cap_run(run: np.ndarray, carry: np.ndarray, max_total: float | np.ndarray) -> np.ndarray:
+    """Roll cut so carry plus roll stays within ``max_total``; a backward roll is never cut."""
+    return np.minimum(run, np.maximum(max_total - carry, 0.0))
+
+
 def landing_offsets(
     club: ClubParams, lie_mult: dict[str, float], draws: Draws, dir_deg: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(dx, dy, roll_m), each (K,), for one club, from-lie and aim direction.
 
-    Carry and direction spread use the from-lie multipliers. The roll here
-    is scaled by the from-lie roll multiplier only; :func:`apply_roll` scales
-    it again by the landing lie.
+    Carry and direction spread use the from-lie multipliers, the mishit share
+    the lie's ``p`` when it sets one, and carry stops at the lie's cap (part
+    25). The roll here is scaled by the from-lie roll multiplier only;
+    :func:`apply_roll` scales it again by the landing lie, and :func:`cap_run`
+    then cuts it to the cap.
     """
-    carry = (
-        club.mu_c * lie_mult["carry"] * (1.0 + club.sigma_d * lie_mult["sigma"] * draws.x(club.p))
-    )
+    x = draws.x(lie_p(club, lie_mult))
+    carry = club.mu_c * lie_mult["carry"] * (1.0 + club.sigma_d * lie_mult["sigma"] * x)
+    carry = np.minimum(carry, lie_max_total(lie_mult))
     theta_deg = club.sigma_theta_deg * lie_mult["sigma"] * draws.theta
     sx, cy = aim_unit(dir_deg + theta_deg)
-    roll_m = (club.mu_r + club.sigma_r * draws.roll) * lie_mult["roll"]
+    roll_m = (club.mu_r + club.sigma_r * draws.roll) * lie_roll_from(lie_mult)
     return carry * sx, carry * cy, roll_m
 
 
@@ -574,6 +597,9 @@ def step_batch(
     aim_deg = np.degrees(bearing) + DIRECTIONS_DEG[dir_idx]  # (N, 1)
     ux, uy = aim_unit(aim_deg)
     run = apply_roll(land_lie, roll, player)
+    caps = np.array([lie_max_total(player.lie[FROM_LIE_NAME[lie]]) for lie in FROM_LIES])
+    if np.isfinite(caps[from_li]).any():  # part 25: carry plus roll within the lie's cap
+        run = cap_run(run, tables.carry_len[club_idx, from_li, dir_idx], caps[from_li][:, None])
     fx, fy = lx + ux * run, ly + uy * run
     trees = tree_data(hole)
     if trees is not None:  # part 17: a ball cannot pass through trees

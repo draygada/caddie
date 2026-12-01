@@ -31,8 +31,12 @@ from caddie.mdp import (
     aim_unit,
     apply_roll,
     candidate_actions,
+    cap_run,
     cell_xy,
     landing_offsets,
+    lie_max_total,
+    lie_p,
+    lie_roll_from,
     locate,
     make_draws,
     ob_drop_lookup,
@@ -160,7 +164,7 @@ def shots_from_point(
     ly = y - dx * sb + dy * cb
     _, land_lie, _ = locate(hole, lx, ly)
     ux, uy = aim_unit(np.degrees(bearing) + dir_deg)
-    run = apply_roll(land_lie, roll, player)
+    run = cap_run(apply_roll(land_lie, roll, player), np.hypot(dx, dy), lie_max_total(mult))
     fx, fy = lx + ux * run, ly + uy * run
     # Part 17: trees stop a ball that is below the canopy.
     fx, fy = stop_at_trees_exact(
@@ -307,15 +311,17 @@ def sample_landing(
     u = rng()
     x_z = normal(rng)
     roll_z = normal(rng)
-    xmix = x_z + MISHIT_MEAN if u < club.p else x_z
+    xmix = x_z + MISHIT_MEAN if u < lie_p(club, mult) else x_z
     theta = club.sigma_theta_deg * mult["sigma"] * theta_z
-    carry = club.mu_c * mult["carry"] * (1.0 + club.sigma_d * mult["sigma"] * xmix)
+    cap = lie_max_total(mult)
+    carry = min(club.mu_c * mult["carry"] * (1.0 + club.sigma_d * mult["sigma"] * xmix), cap)
     bearing = float(pin_bearing_deg(hole, np.array([x]), np.array([y]))[0])
     a = math.radians(bearing + dir_deg + theta)
     lx, ly = x + carry * math.sin(a), y + carry * math.cos(a)
     _, land_lie, _ = locate(hole, np.array([lx]), np.array([ly]))
-    roll = (club.mu_r + club.sigma_r * roll_z) * mult["roll"]
+    roll = (club.mu_r + club.sigma_r * roll_z) * lie_roll_from(mult)
     roll *= float(roll_multipliers(player)[int(land_lie[0])])
+    roll = min(roll, max(cap - carry, 0.0))  # part 25: carry plus roll within the cap
     ua = math.radians(bearing + dir_deg)
     tx, ty = lx + roll * math.sin(ua), ly + roll * math.cos(ua)
     final_idx, final_lie, outside = locate(hole, np.array([tx]), np.array([ty]))
@@ -349,6 +355,36 @@ FIXTURE_SEED = 42
 FIXTURE_FROM = (25.0, 25.0)
 FIXTURE_DIR_DEG = 10.0
 FIXTURE_N = 20
+
+
+FIXTURE_BUNKER_FROM = (22.5, 27.5)  # centre of the toy bunker cell (5, 4)
+
+
+def _bunker_samples(hole: Hole, player: Player, club: ClubParams) -> dict:
+    """Part 25: 20 shots from the toy bunker under the bunker rule, for the TS port."""
+    from caddie.dispersion import BUNKER_MULTIPLIERS
+
+    lie = {**BUNKER_MULTIPLIERS, "max_total_m": 18.0}  # below carry plus roll, so it binds
+    bunker_player = Player(
+        handicap=player.handicap,
+        clubs=player.clubs,
+        club_order=player.club_order,
+        lie={**player.lie, "bunker": lie},
+        putting=player.putting,
+    )
+    rng = mulberry32(FIXTURE_SEED)
+    landings = []
+    for _ in range(FIXTURE_N):
+        shot = sample_landing(
+            hole, bunker_player, club, FIXTURE_BUNKER_FROM, Lie.BUNKER, 0.0, "replay", rng
+        )
+        landings.append([round(shot["to"][0], 4), round(shot["to"][1], 4)])
+    return {
+        "lie": lie,
+        "from": list(FIXTURE_BUNKER_FROM),
+        "dir_deg": 0,
+        "landings": landings,
+    }
 
 
 def write_shot_samples(path: Path) -> dict:
@@ -392,6 +428,7 @@ def write_shot_samples(path: Path) -> dict:
         "mode": "replay",
         "landings": landings,
         "landing_lies": lies,
+        "bunker": _bunker_samples(hole, player, club),
     }
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
