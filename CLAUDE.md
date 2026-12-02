@@ -37,7 +37,7 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
 | Benchmark | Approaches compared on fixed cases with stated expectations (part 16): grid, rollout, pin, centre, greedy, risk (exponential utility, lambda 0.5), sparse sampling depth 2, MCTS. Paired draws, ranked by mean regret, cell and point simulators. A failed expectation is reported, not a test failure. |
 | Output | Per hole per mode: `meta.json, lie.u8, value.f32, club.u8, dir.u8`. |
 | Tee and pin | Grid origin and rotation are fixed at the Black tee; the player may choose any tee box in the app (the value grid does not depend on where you start). Pin fixed at the green centroid. |
-| App M1 | Heatmap, click-to-place ball, club + arrow + expected strokes, play-it-out animation + histogram. |
+| App M1 | Heatmap, click-to-place ball, club + arrow + expected strokes, play-it-out animation + histogram. Simulate later became the Play screen with one chosen shot at a time (part 29). |
 | App M2 | GPS, lie override buttons, rollout in a Web Worker, PWA offline, Vercel. |
 | Tests | pytest on a 10x10 toy hole; vitest on `grid.ts` and `shot.ts`; GitHub Actions on PR. |
 
@@ -136,7 +136,7 @@ App (branch `part/1x-...`): see `app/CLAUDE.md`.
 | 25 | `docs/parts/25-play-redesign.md` | `PlaySheet.tsx`, `BagScreen.tsx`, `HolePill.tsx`; Play as a map with one thin bar, shots recorded in one step |
 | 26 | `docs/parts/26-landing-zone.md` | `landingZone.ts`, `AimTarget.tsx`; a circle around the best places to aim |
 
-Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12. Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
+Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12. Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
 
 Repo: https://github.com/draygada/caddie (private). Python 3.12, Node 20. Handicap 15. Driver is always hit off a tee on the simulator; every other club off the mat.
 

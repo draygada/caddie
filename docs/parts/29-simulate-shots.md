@@ -1,0 +1,70 @@
+# Part 29: Simulate, one shot at a time
+
+Branch `part/29-simulate-shots`, on top of parts 26 and 28. Scope: `app/src/store.ts`, `app/src/simStore.test.ts`, `app/src/components/HoleScreen.tsx`, `PlaySheet.tsx`, `SimDetails.tsx`, `ClubPicker.tsx`, `SimTrail.tsx`, `HoleMap.tsx` and their tests. Depends on parts 12, 22, 25, 26.
+
+## Purpose
+
+Simulate was a different screen from Play: a tall panel, a ball placed by hand, and a "Play it out" button that ran the whole hole on the caddie's choices. The owner wants Simulate to be Play without the course: the same screen, where the player chooses the club and the aim for every shot, presses Hit, and sees where that one shot would have ended up, with the caddie's pick and the circle still shown.
+
+## The screen
+
+Simulate uses the Play layout unchanged: the map, the top bar (hole on the left, the caddie's pick on the right, part 26), the two map buttons under it, the circle, the target ring with its pill, and the thin bottom bar that swipes up. What differs:
+
+- **No GPS.** The ball starts on the selected tee. It can still be dragged to try a shot from anywhere.
+- **The club in the bar is a button.** It opens the club picker: a small dialog with the clubs the player may hit from this lie in the three rows of part 25 (Woods, Irons, Wedges), the club in force marked, and a first choice "Caddie's pick" that hands the club back to the caddie. Choosing a club closes the dialog. This is `aimClub` from part 22; nothing new is stored.
+- **The aim** is the target ring, as in Play (part 26): tap or drag it anywhere.
+- **The button on the right is Hit.** One press plays one shot with the club and aim in force.
+- **The score in the middle** is the strokes taken on this hole. It has no pencil: nothing is typed in Simulate.
+
+## One shot
+
+Hit draws one shot from the player's model with `sampleShot` (part 12): the same carry, direction offset, spread, roll, trees and penalty rule as everything else. Then:
+
+- The ball moves to where the next shot is played from: where it came to rest, or the drop spot after water or out of bounds (drop mode, as the app plays).
+- The score goes up by one, and by one more for a penalty.
+- The shot is drawn on the map as a line from where it was hit to where it came to rest, red if it was a penalty, with the lines of the earlier shots kept. The target and the chosen club go back to the caddie for the next shot.
+- **On the green the hole ends.** The putts are drawn from the putting table as in the play-outs of part 13 (`samplePutts`) and added to the score. The bar then reads "Holed out", the right button becomes "Again", and nothing more can be hit until the player starts again.
+
+Each press uses new random draws, so the same club and aim give a different result each time. That is the point: the circle and the fairway share say what tends to happen, Hit shows one thing that can.
+
+## The sheet
+
+Swiped up, in this order: the histogram of 1,000 play-outs from here and the expected score (part 25, unchanged); "Why this shot" (unchanged); the shots taken so far, newest last, each "1. Driver, 221 yd, rough", with "Undo last shot" under them; then "Start over" (back to the tee, score zero) and "Back to home". There is no confirmation: nothing in Simulate is saved, so nothing can be lost.
+
+## What does not carry over
+
+- **Simulated shots are never learned from** and never saved. They live in memory for the hole and are gone on a reload, a new hole or leaving the screen. The shot log of part 15 is untouched.
+- **"Play it out"**, the animation of a whole hole on the caddie's choices (part 13), is no longer on the screen. Its histogram stays, as "From here" in the sheet. `PlayItOut.tsx` and `CaddiePanel.tsx` stay in the tree, unused by the app, like `heatmap.ts`.
+
+## Interface
+
+```ts
+// store.ts
+interface SimShot { from: XY; to: XY; club: string; lie: Lie; endLie: Lie; penalty: boolean }
+sim: { shots: SimShot[]; putts: number | null }        // putts set when the hole is finished; not persisted
+simHit: (seed?: number) => void                         // no-op without a ball, an aim, or once holed out
+simUndo: () => void
+simReset: () => void                                    // ball back on the selected tee
+export function simScore(s): number                     // shots + penalties + putts
+export function simDone(s): boolean
+```
+
+`panelParts('simulate')` becomes: no logger, no GPS, no play it out; the circle, the spread button and the sim trail on.
+
+## Slices
+
+1. **Store.** `simHit`, `simUndo`, `simReset`, `simScore`, `simDone`. Tests on the toy hole with a fixed seed: a hit moves the ball to where the shot ended and adds a stroke; a penalty adds two and moves the ball to the drop; a shot that reaches the green ends the hole with one to three putts; nothing is hit after that; undo puts the ball back and reopens the hole; reset returns to the tee; changing hole clears the shots; `logs` never changes.
+2. **Bar.** `PlaySheet` takes its score, its right button and an optional club action from its parent, so Play and Simulate share it. Tests on the helpers: the bar text when holed out; the Hit and Again labels.
+3. **Club picker.** `ClubPicker`. Tests: the rows for a lie, with the driver only on the tee.
+4. **Trail and details.** `SimTrail` on the map and `SimDetails` in the sheet. Tests: one line per shot with its penalty flag; the shot list lines.
+5. **Screen.** `HoleScreen` gives Simulate the Play layout; the ball starts on the tee. `panelParts` test.
+
+## Done when
+
+In Simulate at 375 px wide the screen matches Play apart from the Hit button, a club can be picked from the bar, the ring can be put anywhere, and pressing Hit until the ball is on the green shows each shot on the map and ends with "Holed out" and a score.
+
+## Pitfalls
+
+- Do not write simulated shots to `logs`: part 15 learns from every key in it.
+- The ball moves on every hit, so the circle is worked out again each time (part 26, once per cell). Do not also redo it on the ring.
+- After a penalty the next shot is from the drop, not from where the ball went in: draw the line to where it went in, and move the ball to the drop.
