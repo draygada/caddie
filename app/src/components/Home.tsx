@@ -6,28 +6,42 @@
  */
 import { useEffect, useState } from 'react'
 
-import type { HoleBundle } from '../lib/types'
+import type { HoleBundle, Meta } from '../lib/types'
 import { type HoleId, type Screen, useStore } from '../store'
+import { distanceToPinM, toYards } from './CaddiePanel'
+import { Profile } from './Profile'
 
 /** The Caddie mark (part 24), served from public/. */
 export const HOME_LOGO = '/icons/logo.png'
 
-export const HOME_TAGLINE = 'The club and the aim with the fewest expected strokes, on holes 10 to 12 at Stanford.'
+export const HOME_TAGLINE = 'The caddie in your pocket'
+
+/** The three home buttons, top to bottom (part 25). */
+export const HOME_BUTTONS = ['Play course', 'Simulate', 'Profile'] as const
+
+/** The only course there is; shown on the setup step, not a choice. */
+export const COURSE_NAME = 'Stanford Golf Course'
 
 export const MODES_ON_HOME: { screen: Exclude<Screen, 'home'>; where: string; title: string; body: string }[] = [
   {
-    screen: 'simulate',
-    where: 'At a desk',
-    title: 'Simulate a hole',
-    body: 'Put the ball anywhere on a hole. See the best club and aim from there, then play the hole out.',
-  },
-  {
     screen: 'play',
     where: 'On the course',
-    title: 'Play with GPS',
-    body: 'Follows you as you walk and logs each shot you hit. Asks for your location.',
+    title: 'Play course',
+    body: 'Follows you as you walk and keeps your score. Asks for your location.',
+  },
+  {
+    screen: 'simulate',
+    where: 'At a desk',
+    title: 'Simulate',
+    body: 'Put the ball anywhere on a hole. See the best club and aim from there, then play the hole out.',
   },
 ]
+
+/** "342 yd": the hole from this tee. */
+export function teeYards(meta: Meta, tee: string): string {
+  const xy = meta.tees[tee] ?? meta.tee_xy
+  return `${Math.round(toYards(distanceToPinM(meta, { x: xy[0], y: xy[1] })))} yd`
+}
 
 /** The round: the only holes the app offers. */
 export const SETUP_HOLES: HoleId[] = [10, 11, 12]
@@ -54,12 +68,15 @@ function Choice<T extends string | number>({
   value,
   onPick,
   render,
+  sub,
 }: {
   label: string
   options: readonly T[]
   value: T
   onPick: (v: T) => void
   render?: (v: T) => string
+  /** A second, smaller line under each option. */
+  sub?: (v: T) => string
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -73,10 +90,11 @@ function Choice<T extends string | number>({
             type="button"
             role="radio"
             aria-checked={o === value}
-            className={`num ${SEGMENT} ${o === value ? ON : OFF}`}
+            className={`num ${SEGMENT} flex-col ${sub ? 'h-16' : ''} ${o === value ? ON : OFF}`}
             onClick={() => onPick(o)}
           >
             {render ? render(o) : String(o)}
+            {sub && <span className={`text-caption font-normal ${o === value ? 'opacity-80' : 'text-ink-2'}`}>{sub(o)}</span>}
           </button>
         ))}
       </div>
@@ -99,32 +117,45 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
   const setHole = useStore((s) => s.setHole)
   const setTee = useStore((s) => s.setTee)
   const [picked, setPicked] = useState<Exclude<Screen, 'home'> | null>(null)
+  const [profile, setProfile] = useState(false)
 
   // The round is holes 10 to 12: entering setup from anything else starts on 10.
   useEffect(() => {
     if (picked && !SETUP_HOLES.includes(hole)) setHole(SETUP_HOLES[0])
   }, [picked, hole, setHole])
 
+  if (profile) return <Profile onBack={() => setProfile(false)} />
+
   const mode = MODES_ON_HOME.find((m) => m.screen === picked)
   if (picked && mode) {
     const blocked = startBlocked(bundle, hole, error)
-    const tees = !blocked && bundle ? Object.keys(bundle.meta.tees) : []
+    const meta = !blocked && bundle ? bundle.meta : null
     return (
       <main className="safe-top safe-bottom flex h-full flex-col bg-surface px-5 text-ink">
         <div className="mx-auto flex h-full w-full max-w-md flex-col">
-          <header className="flex flex-1 flex-col justify-center gap-2 py-8">
-            <span className="label">{mode.where}</span>
+          <header className="flex flex-1 flex-col justify-center gap-2 py-6">
             <h1 style={{ fontSize: 'var(--text-big)', fontWeight: 600, lineHeight: 1.1 }}>{mode.title}</h1>
+            <p className="max-w-[34ch] text-body text-ink-2">{mode.body}</p>
           </header>
-          <div className="flex flex-col gap-5 pb-8">
-            <Choice label="Starting hole" options={SETUP_HOLES} value={hole} onPick={setHole} />
-            {tees.length > 0 ? (
-              <Choice label="Tees" options={tees} value={tee} onPick={setTee} render={teeLabel} />
+          <div className="flex flex-col gap-5 pb-6">
+            {meta ? (
+              <Choice label="Tees" options={Object.keys(meta.tees)} value={tee} onPick={setTee} render={teeLabel} sub={(t) => teeYards(meta, t)} />
             ) : (
               <p className={`text-body ${error ? 'text-bad' : 'text-ink-2'}`} role="status">
                 {blocked}
               </p>
             )}
+            <Choice label="Start at" options={SETUP_HOLES} value={hole} onPick={setHole} render={(h) => `Hole ${h}`} />
+            <div className="flex flex-col gap-2">
+              <span className="label">Course</span>
+              <div className="flex h-14 items-center justify-between rounded-lg border border-line px-4 text-body text-ink-2" data-testid="course">
+                {COURSE_NAME}
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="The only course">
+                  <rect x="5" y="11" width="14" height="9" rx="2" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </svg>
+              </div>
+            </div>
             <div className="flex gap-2 pt-2">
               <button type="button" className={`${SEGMENT} ${OFF} max-w-[112px]`} onClick={() => setPicked(null)}>
                 Back
@@ -135,7 +166,7 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
                 className={`${SEGMENT} bg-rec font-semibold text-rec-ink disabled:opacity-40`}
                 onClick={() => setScreen(picked)}
               >
-                Start
+                Confirm
               </button>
             </div>
           </div>
@@ -144,57 +175,47 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
     )
   }
 
+  const HOME_BUTTON = 'flex h-14 w-full items-center justify-center rounded-xl text-body font-semibold transition-colors'
   return (
     <main className="safe-top safe-bottom flex h-full flex-col bg-surface px-5 text-ink">
       <div className="mx-auto flex h-full w-full max-w-md flex-col">
         <div className="flex justify-end pt-3">
           <button
             type="button"
-            className="h-12 rounded-lg px-3 text-caption font-medium text-ink-2"
+            className="flex h-12 w-12 items-center justify-center rounded-full text-ink-2 transition-colors hover:text-ink"
             aria-pressed={theme === 'dark'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             onClick={onToggleTheme}
           >
-            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {theme === 'dark' ? (
+                <>
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </>
+              ) : (
+                <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+              )}
+            </svg>
           </button>
         </div>
-        <header className="flex flex-1 flex-col justify-center gap-3 py-8">
-          <img src={HOME_LOGO} alt="" width={72} height={72} className="mb-2 h-[72px] w-[72px]" />
-          <h1 className="leading-none" style={{ fontSize: 'var(--text-hero)', fontWeight: 700 }}>
-            Caddie
-          </h1>
-          <p className="max-w-[30ch] text-body text-ink-2">{HOME_TAGLINE}</p>
+        <header className="flex flex-1 flex-col items-center justify-center gap-5 py-8 text-center">
+          <img src={HOME_LOGO} alt="" width={112} height={112} className="h-28 w-28" />
+          <h1 className="sr-only">Caddie</h1>
+          <p className="text-ink" style={{ fontSize: '22px', fontWeight: 600, lineHeight: 1.25 }}>
+            {HOME_TAGLINE}
+          </p>
         </header>
-        <nav className="flex flex-col gap-3 pb-8" aria-label="Choose a mode">
-          {MODES_ON_HOME.map((m) => (
-            <button
-              key={m.screen}
-              type="button"
-              className="group flex min-h-[112px] items-center gap-4 rounded-2xl border border-line bg-surface-2 p-5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:border-ink active:bg-surface"
-              onClick={() => setPicked(m.screen)}
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="label">{m.where}</span>
-                <span className="text-ink" style={{ fontSize: '22px', fontWeight: 600, lineHeight: 1.2 }}>
-                  {m.title}
-                </span>
-                <span className="text-body text-ink-2">{m.body}</span>
-              </span>
-              <svg
-                viewBox="0 0 24 24"
-                width="24"
-                height="24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="shrink-0 text-ink-2 transition-transform group-hover:translate-x-0.5 group-hover:text-rec"
-                aria-hidden="true"
-              >
-                <path d="M9 6l6 6-6 6" />
-              </svg>
-            </button>
-          ))}
+        <nav className="flex flex-col gap-3 pb-10" aria-label="Choose what to do">
+          <button type="button" className={`${HOME_BUTTON} bg-ink text-surface`} onClick={() => setPicked('play')}>
+            {HOME_BUTTONS[0]}
+          </button>
+          <button type="button" className={`${HOME_BUTTON} border border-line bg-surface-2 text-ink`} onClick={() => setPicked('simulate')}>
+            {HOME_BUTTONS[1]}
+          </button>
+          <button type="button" className={`${HOME_BUTTON} border border-line bg-surface-2 text-ink`} onClick={() => setProfile(true)}>
+            {HOME_BUTTONS[2]}
+          </button>
         </nav>
       </div>
     </main>

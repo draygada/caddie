@@ -160,7 +160,7 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
             {open && (
               <button
                 type="button"
-                className={`-my-2 -mr-11 flex h-12 w-11 items-center justify-center rounded-lg ${editing ? 'text-ink' : 'text-ink-2'}`}
+                className={`-my-2 -mr-12 flex h-12 w-12 items-center justify-center rounded-lg ${editing ? 'text-ink' : 'text-ink-2'}`}
                 aria-pressed={editing}
                 aria-label="Correct the score"
                 onClick={() => setEditing((v) => !v)}
