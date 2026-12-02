@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { toyPlayerDoc } from '../lib/toyFiles'
-import { bagClubs, coveredText, MARK_MIN_M, notMovedText, suggestedClub } from './BagScreen'
+import { bagClubs, clubRows, coveredText, MARK_MIN_M, notMovedText, suggestedClub } from './BagScreen'
 
 const player = {
   ...toyPlayerDoc(),
@@ -33,5 +33,19 @@ describe('bag (part 25)', () => {
     expect(MARK_MIN_M).toBe(5)
     expect(notMovedText(true)).toBe('You are still on the tee. Walk to your ball, then mark it.')
     expect(notMovedText(false)).toBe('You are still at your last spot. Walk to your ball, then mark it.')
+  })
+
+  it('puts the clubs in Woods, Irons and Wedges rows, in bag order', () => {
+    const rows = clubRows(['driver', '3w', '5h', '6i', '7i', '8i', '9i', 'pw', 'sw', 'sw70', 'sw50', 'sw30'])
+    expect(rows).toEqual([
+      { label: 'Woods', clubs: ['driver', '3w', '5h'] },
+      { label: 'Irons', clubs: ['6i', '7i', '8i', '9i'] },
+      { label: 'Wedges', clubs: ['pw', 'sw', 'sw70', 'sw50', 'sw30'] },
+    ])
+  })
+
+  it('leaves out a row with no clubs and keeps an unknown club in its own row', () => {
+    expect(clubRows(['7i', 'sw']).map((r) => r.label)).toEqual(['Irons', 'Wedges'])
+    expect(clubRows(['test7i'])).toEqual([{ label: 'Other', clubs: ['test7i'] }])
   })
 })
