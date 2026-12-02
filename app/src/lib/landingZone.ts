@@ -161,7 +161,7 @@ export function zoneRaster(meta: Meta, cells: ZoneCell[]): ZoneRaster | null {
   }
   // Spreading lowers the peak, so scale it back: the strongest pixel is as opaque as the strongest cell.
   let peak = 0
-  for (let i = 0; i < alpha.length; i++) peak = Math.max(peak, alpha[i])
+  for (const a of alpha) peak = Math.max(peak, a)
   let strongest = 0
   for (const z of cells) strongest = Math.max(strongest, z.opacity)
   const full = strongest > 0 ? peak / strongest : 1
