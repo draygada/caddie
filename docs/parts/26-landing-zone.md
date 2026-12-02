@@ -10,9 +10,10 @@ On the course the player wants to see where to hope the ball finishes, not only 
 
 The zone is built from the 200 simulated shots the aim already draws (part 22), so it costs no new sampling and follows the ring when the player drags it.
 
-- **Which cells.** Every grid cell within one cell of where a simulated shot finished. Nothing else on the hole is coloured.
-- **Colour: how good the spot is.** The cell's expected strokes to hole out (the value grid), compared with the best cell in the zone, on the `--h0` to `--h5` ramp of `docs/design.md` section 5. The best cell takes the first stop; a cell one stroke or more worse takes the last. One stroke is the span because it is what a penalty costs. Water and out of bounds cells always take the last stop.
-- **Opacity: how likely the spot is.** The number of finishes in the cell and its eight neighbours, as a share of the zone's largest such count, times 0.55 (the heat map opacity of `docs/design.md` section 5). The middle of the zone is solid and the rare misses fade out.
+- **Which cells.** Every grid cell within one cell of where a simulated shot finished. Nothing else on the hole is coloured. A cell with no value that is not water or out of bounds (a tree cell, where a ball cannot rest) is left out.
+- **Colour: how good the spot is.** Hot is where to land. The cell's expected strokes to hole out (the value grid) is compared with the typical result of this shot, which is the median strokes to go over the simulated finishes. A cell that good or better takes the yellow stop (`--h3`); a cell one stroke or more worse takes the blue stop (`--h1`); in between it runs through teal. One stroke is the span because it is what a penalty costs. Water and out of bounds cells are always red (`--h5`). The dark blue stop is not used: over grass it reads as shadow.
+- **Why the median and not the best cell.** On the hole 10 tee shot the fairway cells in reach run from 3.55 to 4.06 strokes to go. Measured against the single best cell most of the fairway came out teal and could not be seen on the grass; measured against the median it is yellow, with the rough cooling toward blue.
+- **Opacity: how likely the spot is.** The number of finishes in the cell and its eight neighbours, as a share of the zone's largest such count; the square root of that share times 0.7. The middle of the zone is solid and the rare misses fade out. 0.7 is above the 0.55 of `docs/design.md` section 5 because the zone is a small patch and has to read in sunlight; the square root keeps the edge of the zone from vanishing.
 - **Cells are drawn as the 5 m squares they are**, not smoothed, as in `docs/design.md` section 5.
 - The zone sits under the aim line, the ring and the two distance pills, and above the terrain outlines.
 
@@ -22,15 +23,15 @@ The recommended club is already written on the ring's pill and in the bar (parts
 
 The map button at the top left of Play, which showed or hid the finish dots in part 25, now shows or hides the landing zone. It starts on. The finish dots are not drawn in Play any more, because the zone shows the same shots. Simulate is unchanged: dots, no zone.
 
-In the swiped-up sheet, under "Why this shot", a legend: the ramp as a bar with "Best spot" at one end and "1 stroke worse" at the other.
+In the swiped-up sheet, under "Why this shot", a legend: the yellow to blue ramp as a bar with "Good spot" at one end and "1 stroke worse" at the other.
 
 ## Interface
 
 ```ts
 // lib/landingZone.ts (pure)
 export const ZONE_SPAN_STROKES = 1
-export const ZONE_MAX_OPACITY = 0.55
-export interface ZoneCell { r: number; c: number; t: number; opacity: number } // t in [0, 1], 0 is the best spot
+export const ZONE_MAX_OPACITY = 0.7
+export interface ZoneCell { r: number; c: number; t: number; opacity: number; penalty: boolean } // t in [0, 1], 0 is a good spot
 export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[]): ZoneCell[]
 export function zoneFeatures(meta: Meta, cells: ZoneCell[]): FeatureCollection // one square per cell, with `colour` and `opacity`
 
@@ -40,7 +41,7 @@ export function rampColour(t: number): RGB // the six stops, t clamped to [0, 1]
 
 ## Slices
 
-1. **Zone cells.** `rampColour` and `landingZone`. Tests on the toy hole: a single finish gives its cell and the neighbours inside the grid; the best cell has `t` 0 and a cell a stroke or more worse has `t` 1; an out of bounds cell has `t` 1; the largest opacity is 0.55 and a cell with fewer finishes nearby is fainter; no finishes gives no cells.
+1. **Zone cells.** `rampColour` and `landingZone`. Tests on the toy hole: a single finish gives its cell and the neighbours inside the grid; a cell as good as the median finish has `t` 0 and a cell a stroke or more worse has `t` 1; water and out of bounds cells are marked as penalty cells; a cell with no value is left out; the largest opacity is 0.7 and a cell with fewer finishes nearby is fainter; no finishes gives no cells.
 2. **Features.** `zoneFeatures`. Tests: one closed five-point square per cell at the cell's corners, carrying its colour and opacity.
 3. **Map and sheet.** The fill layer in `AimTarget`, the toggle in `HoleMap`, `panelParts` (`landingZone` replaces `spreadToggle`), the legend in `PlayDetails`.
 
@@ -50,7 +51,7 @@ In Play at 375 px wide, with a ball on the hole 10 tee, a coloured patch shows a
 
 ## Pitfalls
 
-- The colours are relative to the best cell in the zone, so the same colour means different stroke counts on different shots. The legend says "1 stroke worse" for that reason; do not label it in absolute strokes.
-- Red is already reserved for out of bounds and the worst heat map stop (`docs/design.md` section 3), so the zone adds no new use of it.
+- The colours are relative to the typical finish of the shot, so the same colour means different stroke counts on different shots. The legend says "1 stroke worse" for that reason; do not label it in absolute strokes.
+- Red is already reserved for out of bounds and the worst heat map stop (`docs/design.md` section 3); in the zone it marks only water and out of bounds cells.
 - `--rec` stays on at most three elements; the zone uses the ramp, never `--rec`.
 - A penalty finish is recorded where the ball went in, so water and out of bounds cells are part of the zone. That is wanted: it shows the trouble in reach.
