@@ -106,7 +106,6 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   const setTarget = useStore((s) => s.setTarget)
   const ringRef = useRef<Marker | null>(null)
   const targetPillRef = useRef<Marker | null>(null)
-  const restPillRef = useRef<Marker | null>(null)
   const caddieRef = useRef<Marker | null>(null)
   const metaRef = useRef<Meta | null>(null)
   metaRef.current = bundle?.meta ?? null
@@ -224,7 +223,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   // The ring and the two distance pills.
   useEffect(() => {
     const clear = () => {
-      for (const ref of [ringRef, targetPillRef, restPillRef]) {
+      for (const ref of [ringRef, targetPillRef]) {
         ref.current?.remove()
         ref.current = null
       }
@@ -248,34 +247,24 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
       ring.on('dragend', move)
       ringRef.current = ring
       targetPillRef.current = new Marker({ element: pill(), anchor: 'bottom', offset: [0, -18] }).setLngLat(at).addTo(map)
-      restPillRef.current = new Marker({ element: pill(), anchor: 'center' }).setLngLat(at).addTo(map)
     }
     ringRef.current.setLngLat(at)
     // The club's pill sits where the ball stops, which is the ring unless the ring is out of reach.
     targetPillRef.current?.setLngLat(lonLat(meta, aim.stop))
-    // What is left to the pin: on the dashed line while the ball stops at the ring. When it stops
-    // somewhere else the figure is from there, not from the ring, so it goes on a second line of
-    // the club's pill and the pill on the dashed line is hidden.
-    const apart = aim.stop.x !== aim.target.x || aim.stop.y !== aim.target.y
-    const mid = { x: (aim.target.x + meta.pin_xy[0]) / 2, y: (aim.target.y + meta.pin_xy[1]) / 2 }
-    restPillRef.current?.setLngLat(lonLat(meta, mid))
     const t = targetPillRef.current?.getElement()
-    const r = restPillRef.current?.getElement()
+    // Two lines in one pill: what the club does, and what that leaves to the pin. A second pill
+    // on the dashed line ran into this one whenever the target was near the pin (part 29).
     if (t) {
       t.style.whiteSpace = 'pre'
       t.style.textAlign = 'center'
-      t.style.borderRadius = apart ? '14px' : ''
-      t.textContent = apart ? `${targetLabel(aim, outcome?.share)}\n${restLabel(aim)}` : targetLabel(aim, outcome?.share)
-    }
-    if (r) {
-      r.textContent = restLabel(aim)
-      r.style.display = apart ? 'none' : ''
+      t.style.borderRadius = '14px'
+      t.textContent = `${targetLabel(aim, outcome?.share)}\n${restLabel(aim)}`
     }
   }, [map, bundle, ball, aim, outcome, setTarget])
 
   useEffect(
     () => () => {
-      for (const ref of [ringRef, targetPillRef, restPillRef, caddieRef]) {
+      for (const ref of [ringRef, targetPillRef, caddieRef]) {
         ref.current?.remove()
         ref.current = null
       }

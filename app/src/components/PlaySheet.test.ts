@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { testBundle } from '../lib/testBundle'
 import { nextHole, prevHole } from './HoleScreen'
 import { pillLine } from './HolePill'
-import { barClub, gpsShortText, parseScore, SHEET_OPEN_SHARE } from './PlaySheet'
+import { barClub, gpsShortText, parseScore, SHEET_OPEN_SHARE, simActionLabel } from './PlaySheet'
 import { digitSlots } from './ui/number-flow'
 
 describe('hole pill (part 25)', () => {
@@ -68,5 +68,17 @@ describe('play bar (part 25)', () => {
   it('says in one line that location is off and what to do instead', () => {
     expect(gpsShortText('User denied Geolocation')).toBe('Location is off for this site. Tap the map to place your ball.')
     expect(gpsShortText('Timeout expired')).toBe('Cannot find you yet. Tap the map to place your ball.')
+  })
+})
+
+describe('the bar in Simulate (part 29)', () => {
+  it('reads Holed out when the hole is finished, whatever the club was', () => {
+    expect(barClub({ hasBall: true, onGreen: true, club: 'sw', own: false, holedOut: true })).toEqual({ label: 'Hole', value: 'Holed out', tone: 'ink' })
+    expect(barClub({ hasBall: true, onGreen: false, club: 'sw', own: false, holedOut: false }).value).toBe('SW')
+  })
+
+  it('the button hits, then offers to go again', () => {
+    expect(simActionLabel(false)).toBe('Hit')
+    expect(simActionLabel(true)).toBe('Again')
   })
 })
