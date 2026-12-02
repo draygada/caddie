@@ -70,7 +70,7 @@ Full notes with sources are in `research_notes/Golf caddie app interface pattern
 }
 ```
 
-Rules: `--rec` appears on at most three elements at once (arrow, club chip, expected-strokes figure). Terrain fills never exceed 35% opacity. No gradients on UI surfaces. Red is reserved for OB, the worst heatmap stop, and the one button that ends a round (part 25); never use it for any other button.
+Rules: `--rec` appears on at most three elements at once (arrow, club chip, expected-strokes figure). Terrain fills never exceed 35% opacity. No gradients on UI surfaces. Red is reserved for OB, the worst heatmap stop, the one button that ends a round (part 25); never use it for any other button.
 
 ### Type
 
@@ -131,6 +131,8 @@ Desktop is the same layout with the panel docked right as a 360 px column and th
 Pressing the button: the ball marker hops shot to shot at 600 ms per shot along a dashed path, the panel's club chip updates to the club just hit, and the sequence ends with the score for that run shown large. Then the histogram slides in under it: bars from par minus 2 to par plus 4, the mean marked, P(par + 3 or worse) as a caption. A second press replays with a new seed. Reset clears the path. This is the demo's centrepiece; it must read on a phone screen in a video.
 
 ## 5. Heatmap
+
+The app does not use this ramp: the whole-hole layer described below was removed from the app in part 21 and remains in the solver figures. The landing zone of part 26 is drawn as white outlines, with red only on water and out of bounds.
 
 - **Ramp.** A warm sequential ramp (dark blue to teal to yellow to orange to red, the `--h0` to `--h5` stops) rather than viridis. Barua's AutoCarto 2022 study tested colour ramps over aerial imagery and found viridis performed poorly while a warm "ironbow" ramp was read fastest and most accurately ([Barua 2022](https://cartogis.org/docs/autocarto/2022/docs/presentations/session6_barua_presentation.pdf)). Sequential, monotonic in lightness, no red-green pairing, per the Matplotlib colormap guidance ([Matplotlib colormaps](https://matplotlib.org/stable/users/explain/colors/colormaps.html)).
 - **Domain.** Clamped to [par minus 1, par plus 3] strokes so the three holes share a scale and a colour means the same thing on each.
