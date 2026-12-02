@@ -47,12 +47,6 @@ export interface Aim {
   toTargetM: number
   /** From the target to the pin. */
   toPinM: number
-  /** Part 26: how far this club goes on average from here, wherever the target is. */
-  clubM: number
-  /** Part 26: from where the club stops on the aim line to the pin. */
-  restM: number
-  /** Part 26: where the club stops on the aim line, on average. The target while it is in reach. */
-  stop: XY
   /** False while this is exactly the caddie's club and aim. */
   custom: boolean
 }
@@ -61,6 +55,8 @@ export interface Aim {
  * The aim in force. With `target` null it is the caddie's direction, and the target sits at
  * the club's mean total along it. A moved target sets the direction, and the club is the
  * one for that distance unless the player chose one (`aimClub`) they may hit from here.
+ * The target returned is where the ball stops on average, so a drag past every club's reach
+ * comes back along the same line (part 26).
  */
 export function resolveAim(
   b: HoleBundle,
@@ -79,25 +75,18 @@ export function resolveAim(
     const a = ((pinBearingDeg(b, ball) + rec.dir_deg) * Math.PI) / 180
     const at = { x: ball.x + toTargetM * Math.sin(a), y: ball.y + toTargetM * Math.cos(a) }
     const toPinM = Math.hypot(px - at.x, py - at.y)
-    return { club, dir_deg: rec.dir_deg, target: at, toTargetM, toPinM, clubM: toTargetM, restM: toPinM, stop: at, custom: club !== rec.club }
+    return { club, dir_deg: rec.dir_deg, target: at, toTargetM, toPinM, custom: club !== rec.club }
   }
-  const toTargetM = Math.hypot(target.x - ball.x, target.y - ball.y)
+  const dragged = Math.hypot(target.x - ball.x, target.y - ball.y)
   const bearing = (Math.atan2(target.x - ball.x, target.y - ball.y) * 180) / Math.PI
   const dir_deg = ((bearing - pinBearingDeg(b, ball) + 540) % 360) - 180
-  const club = chosen ?? clubForDistance(player, lie, toTargetM)
-  // The club goes its own distance along the line, not as far as the ring was dragged.
-  const clubM = meanTotalM(player, club, lie)
-  const share = toTargetM > 0 ? clubM / toTargetM : 0
-  const stop = { x: ball.x + (target.x - ball.x) * share, y: ball.y + (target.y - ball.y) * share }
-  return {
-    club,
-    dir_deg,
-    target: { x: target.x, y: target.y },
-    toTargetM,
-    toPinM: Math.hypot(px - target.x, py - target.y),
-    clubM,
-    restM: Math.hypot(px - stop.x, py - stop.y),
-    stop,
-    custom: true,
-  }
+  const club = chosen ?? clubForDistance(player, lie, dragged)
+  // Part 26: the ring is where the ball stops on average, so it cannot sit where no club
+  // reaches. A chosen club puts it at that club's distance; otherwise it stays within the
+  // shortest and the longest club the player may hit from here.
+  const reach = allowedClubs(player, lie).map((id) => meanTotalM(player, id, lie))
+  const toTargetM = chosen ? meanTotalM(player, chosen, lie) : Math.min(Math.max(dragged, Math.min(...reach)), Math.max(...reach))
+  const share = dragged > 0 ? toTargetM / dragged : 1
+  const at = share === 1 ? { x: target.x, y: target.y } : { x: ball.x + (target.x - ball.x) * share, y: ball.y + (target.y - ball.y) * share }
+  return { club, dir_deg, target: at, toTargetM, toPinM: Math.hypot(px - at.x, py - at.y), custom: true }
 }

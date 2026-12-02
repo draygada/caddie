@@ -72,26 +72,34 @@ describe('resolveAim', () => {
     expect(a.target).toEqual({ x: 70, y: 160 })
   })
 
-  it('says how far the club goes and what that leaves, which is the target while the target is in reach (part 26)', () => {
-    const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, null, null)
-    expect(a.clubM).toBeCloseTo(a.toTargetM, 9)
-    expect(a.restM).toBeCloseTo(a.toPinM, 9)
-    expect(a.stop).toEqual(a.target)
-  })
-
-  it('a target past the longest club: the club still goes its own distance, and the rest is from where it stops', () => {
-    // From the tee the driver averages 230 m; the target is 340 m straight up.
+  it('the ring is where the ball stops: a target past the longest club is pulled back to its reach (part 26)', () => {
+    // From the tee the driver averages 230 m; the player drags 340 m straight up.
     const a = resolveAim(b, player, ball, 1, { club: 'driver', dir_deg: 0 }, { x: 50, y: 360 }, null)
     expect(a.club).toBe('driver')
-    expect(a.toTargetM).toBeCloseTo(340, 9)
-    expect(a.clubM).toBeCloseTo(230, 9)
-    expect(a.restM).toBeCloseTo(380 - (20 + 230), 9)
-    expect(a.stop.x).toBeCloseTo(50, 9)
-    expect(a.stop.y).toBeCloseTo(250, 9)
-    // A short club picked for a long target: same thing.
-    const short = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 195 }, 'sw')
-    expect(short.clubM).toBeCloseTo(87, 9)
-    expect(short.restM).toBeCloseTo(380 - (20 + 87), 9)
+    expect(a.toTargetM).toBeCloseTo(230, 9)
+    expect(a.target.x).toBeCloseTo(50, 9)
+    expect(a.target.y).toBeCloseTo(250, 9)
+    expect(a.toPinM).toBeCloseTo(380 - 250, 9)
+    expect(a.custom).toBe(true)
+    // The direction is still the one dragged.
+    const side = resolveAim(b, player, ball, 1, { club: 'driver', dir_deg: 0 }, { x: 350, y: 420 }, null)
+    expect(side.toTargetM).toBeCloseTo(230, 9)
+    expect(side.dir_deg).toBeCloseTo((Math.atan2(300, 400) * 180) / Math.PI, 9)
+  })
+
+  it('a target closer than the shortest club is pushed out to it', () => {
+    const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 30 }, null)
+    expect(a.club).toBe('sw')
+    expect(a.toTargetM).toBeCloseTo(87, 9)
+    expect(a.target.y).toBeCloseTo(107, 9)
+  })
+
+  it('with a chosen club the ring sits at that club\'s distance along the dragged line', () => {
+    const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 195 }, 'sw')
+    expect(a.club).toBe('sw')
+    expect(a.toTargetM).toBeCloseTo(87, 9)
+    expect(a.target.y).toBeCloseTo(107, 9)
+    expect(a.toPinM).toBeCloseTo(380 - 107, 9)
   })
 
   it('a chosen club wins over the automatic one, with or without a moved target', () => {
