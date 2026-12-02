@@ -15,7 +15,6 @@ import { type ActionOutcome, actionOutcome, createRolloutWorker, RolloutClient, 
 import { mulberry32 } from './lib/rng'
 import { clearAim, expectedPutts, locate, pinBearingDeg, sampleShot } from './lib/shot'
 import { type LoggedShot, logKey, toObservation } from './lib/shotLog'
-import { samplePutts } from './lib/simulate'
 import type { HoleBundle, Lie, Mode, Player, XY } from './lib/types'
 
 export type HoleId = 10 | 11 | 12 | 'toy'
@@ -57,6 +56,8 @@ export interface State {
   learn: boolean
   /** Part 25: the player's correction to the counted score, per round key. Persisted. */
   scoreFix: Record<string, number>
+  /** Part 29: the shots hit in Simulate on this hole. Never saved. */
+  sim: SimRound
   setScreen: (s: Screen) => void
   setHole: (h: HoleId) => void
   setMode: (m: Mode) => void
@@ -125,14 +126,14 @@ export interface SimShot {
   endLie: Lie
   penalty: boolean
 }
-/** `putts` is set when a shot finishes on the green, which ends the hole. */
+/** `putts`, the expected putts for the distance left, is set when a shot finishes on the green, which ends the hole. */
 export interface SimRound {
   shots: SimShot[]
   putts: number | null
 }
 const NO_SIM: SimRound = { shots: [], putts: null }
 
-/** Strokes on the simulated hole: shots, one more for each penalty, and the putts. */
+/** Strokes on the simulated hole: shots, one more for each penalty, and the expected putts. */
 export function simScore(s: Pick<State, 'sim'>): number {
   return s.sim.shots.reduce((n, shot) => n + (shot.penalty ? 2 : 1), 0) + (s.sim.putts ?? 0)
 }
@@ -367,9 +368,9 @@ export const useStore = create<State>()(
     const lie = s.lieOverride ?? lieAt(bundle, ball)
     const rng = mulberry32(seed)
     const shot = sampleShot(bundle, player, ball, lie, aim.club, aim.dir_deg, s.mode, rng)
-    // On the green the hole is over: the putts come from the putting table, as in the play-outs.
+    // On the green the hole is over: the score takes the expected putts for the distance left.
     const [px, py] = bundle.meta.pin_xy
-    const putts = shot.lie === 5 ? samplePutts(expectedPutts(player, Math.hypot(px - shot.x, py - shot.y)), rng) : null
+    const putts = shot.lie === 5 ? expectedPutts(player, Math.hypot(px - shot.x, py - shot.y)) : null
     const hit: SimShot = { from: { x: ball.x, y: ball.y }, to: { x: shot.x, y: shot.y }, club: aim.club, lie, endLie: shot.lie, penalty: shot.reward < -1 }
     // The next shot is from where the ball plays from (the drop after a penalty), with the
     // club and the target back in the caddie's hands.

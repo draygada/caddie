@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { expectedPutts } from './lib/shot'
 import { readToyBundle, toyPlayerDoc } from './lib/toyFiles'
 import { initialState, simDone, simScore, useStore } from './store'
 
@@ -66,7 +67,7 @@ describe('simHit (part 29)', () => {
     expect(b.lie[Math.floor(at.y / 5) * 10 + Math.floor(at.x / 5)]).not.toBe(7)
   })
 
-  it('a shot that finishes on the green ends the hole with one to three putts, and nothing more is hit', () => {
+  it('a shot that finishes on the green ends the hole with the expected putts for the distance left, and nothing more is hit', () => {
     // From 25 m short, straight at the pin, until a shot stays on the green.
     let done = false
     for (let seed = 1; seed < 40 && !done; seed++) {
@@ -76,8 +77,11 @@ describe('simHit (part 29)', () => {
     }
     expect(done).toBe(true)
     const putts = sim().putts
-    expect([1, 2, 3]).toContain(putts)
-    expect(simScore(state())).toBe(1 + (putts ?? 0))
+    const end = sim().shots[0].to
+    const player = state().player
+    if (!player) throw new Error('no player')
+    expect(putts).toBeCloseTo(expectedPutts(player, Math.hypot(27.5 - end.x, 47.5 - end.y)), 9)
+    expect(simScore(state())).toBeCloseTo(1 + (putts ?? 0), 9)
     const before = sim()
     state().simHit(99)
     expect(sim()).toBe(before)

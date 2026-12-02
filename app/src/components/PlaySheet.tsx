@@ -21,9 +21,9 @@ export interface BarClub {
   tone: 'rec' | 'ink' | 'quiet'
 }
 
-export function barClub(s: { hasBall: boolean; onGreen: boolean; club: string | null; own: boolean; holedOut?: boolean }): BarClub {
-  // Part 29: in Simulate a shot onto the green ends the hole.
-  if (s.holedOut) return { label: 'Hole', value: 'Holed out', tone: 'ink' }
+export function barClub(s: { hasBall: boolean; onGreen: boolean; club: string | null; own: boolean; putts?: number | null }): BarClub {
+  // Part 29: in Simulate a shot onto the green ends the hole, with the expected putts.
+  if (s.putts != null) return { label: 'On the green', value: `${s.putts.toFixed(1)} putts`, tone: 'ink' }
   if (!s.hasBall) return { label: 'Club', value: 'Finding you', tone: 'quiet' }
   if (s.onGreen) return { label: 'On the green', value: 'Putt', tone: 'ink' }
   if (!s.club) return { label: 'Club', value: 'No shot', tone: 'quiet' }
@@ -31,8 +31,8 @@ export function barClub(s: { hasBall: boolean; onGreen: boolean; club: string | 
 }
 
 /** Part 29: what the right button says in Simulate. */
-export function simActionLabel(done: boolean): string {
-  return done ? 'Again' : 'Hit'
+export function simActionLabel(done: boolean, hasNext: boolean): string {
+  return !done ? 'Hit' : hasNext ? 'Next hole' : 'Again'
 }
 
 /** The share of the screen the sheet takes when it is swiped up. */
@@ -95,7 +95,7 @@ export interface PlaySheetProps {
    * Part 29: Simulate. The score is the simulated one and is not typed, the club opens the
    * club picker, and the right button hits a shot (or starts again once holed out).
    */
-  sim?: { score: number; done: boolean; onClub: () => void; onAction: () => void }
+  sim?: { score: number; putts: number | null; hasNext: boolean; onClub: () => void; onAction: () => void }
 }
 
 /** The score as a number field: Enter or leaving it saves, Escape leaves it as it was. */
@@ -162,7 +162,7 @@ export function PlaySheet({ onMark, notice, children, sim }: PlaySheetProps) {
     onGreen: lie === 5,
     club: aim?.club ?? recommendation?.club ?? null,
     own: aim?.custom ?? false,
-    holedOut: sim?.done ?? false,
+    putts: sim?.putts ?? null,
   })
 
   const low = `${barPx}px`
@@ -192,7 +192,7 @@ export function PlaySheet({ onMark, notice, children, sim }: PlaySheetProps) {
               <span className="sr-only">{open ? 'Show less' : 'Show more'}</span>
             </button>
 
-            {sim && !sim.done ? (
+            {sim && sim.putts === null ? (
               <button
                 type="button"
                 className="relative z-10 flex min-w-0 flex-col items-start gap-0.5 rounded-lg text-left active:opacity-70"
@@ -234,7 +234,7 @@ export function PlaySheet({ onMark, notice, children, sim }: PlaySheetProps) {
                   />
                 ) : (
                   <span className="text-ink" style={{ fontSize: '28px', fontWeight: 700, lineHeight: '32px' }} data-testid="score">
-                    <NumberFlow value={score} />
+                    {sim && sim.putts !== null ? <span className="num">{score.toFixed(1)}</span> : <NumberFlow value={score} />}
                   </span>
                 )}
                 {open && !editing && !sim && (
@@ -261,7 +261,7 @@ export function PlaySheet({ onMark, notice, children, sim }: PlaySheetProps) {
                   onClick={sim.onAction}
                   data-testid="sim-action"
                 >
-                  {simActionLabel(sim.done)}
+                  {simActionLabel(sim.putts !== null, sim.hasNext)}
                 </button>
               ) : (
                 <button

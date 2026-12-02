@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { testMeta } from '../lib/testBundle'
 import { gridToLonLat } from '../lib/geo'
 import { pickerRows } from './ClubPicker'
-import { simShotLine } from './SimDetails'
+import { puttLine, simShotLine } from './SimDetails'
 import { simTrailFeatures } from './SimTrail'
 
 const shot = { from: { x: 20, y: 5 }, to: { x: 24, y: 205 }, club: 'driver', lie: 1 as const, endLie: 3 as const, penalty: false }
@@ -45,5 +45,12 @@ describe('the club picker (part 29)', () => {
       { label: 'Wedges', clubs: ['pw', 'sw', 'sw50'] },
     ])
     expect(pickerRows(player as never, 2)[0]).toEqual({ label: 'Woods', clubs: ['3w', '5h'] })
+  })
+})
+
+describe('puttLine', () => {
+  it('says how far the ball is from the pin in feet and the putts expected from there', () => {
+    expect(puttLine(6.096, 1.87)).toBe('20 ft from the pin, 1.9 putts expected')
+    expect(puttLine(0.3, 1)).toBe('1 ft from the pin, 1.0 putts expected')
   })
 })

@@ -72,13 +72,16 @@ describe('play bar (part 25)', () => {
 })
 
 describe('the bar in Simulate (part 29)', () => {
-  it('reads Holed out when the hole is finished, whatever the club was', () => {
-    expect(barClub({ hasBall: true, onGreen: true, club: 'sw', own: false, holedOut: true })).toEqual({ label: 'Hole', value: 'Holed out', tone: 'ink' })
-    expect(barClub({ hasBall: true, onGreen: false, club: 'sw', own: false, holedOut: false }).value).toBe('SW')
+  it('reads the expected putts when the hole is finished, whatever the club was', () => {
+    expect(barClub({ hasBall: true, onGreen: true, club: 'sw', own: false, putts: 1.87 })).toEqual({ label: 'On the green', value: '1.9 putts', tone: 'ink' })
+    expect(barClub({ hasBall: true, onGreen: true, club: 'sw', own: false, putts: 1 }).value).toBe('1.0 putts')
+    expect(barClub({ hasBall: true, onGreen: false, club: 'sw', own: false, putts: null }).value).toBe('SW')
   })
 
-  it('the button hits, then offers to go again', () => {
-    expect(simActionLabel(false)).toBe('Hit')
-    expect(simActionLabel(true)).toBe('Again')
+  it('the button hits, then offers the next hole, or to go again on the last', () => {
+    expect(simActionLabel(false, true)).toBe('Hit')
+    expect(simActionLabel(false, false)).toBe('Hit')
+    expect(simActionLabel(true, true)).toBe('Next hole')
+    expect(simActionLabel(true, false)).toBe('Again')
   })
 })

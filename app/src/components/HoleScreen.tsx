@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 
 import { useGps } from '../hooks/useGps'
 import type { Meta } from '../lib/types'
-import { type HoleId, type Screen, simDone, simScore, useStore } from '../store'
+import { type HoleId, type Screen, simScore, useStore } from '../store'
 import { BagScreen } from './BagScreen'
 import { CaddieBox } from './CaddieBox'
 import { CaddiePanel, distanceToPinM, toYards } from './CaddiePanel'
@@ -92,7 +92,7 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const ball = useStore((s) => s.ball)
   const score = useStore((s) => simScore(s))
-  const done = useStore((s) => simDone(s))
+  const putts = useStore((s) => s.sim.putts)
   const simHit = useStore((s) => s.simHit)
   const simReset = useStore((s) => s.simReset)
   // There is no GPS to place the ball: it starts on the selected tee.
@@ -161,7 +161,13 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
         </div>
         <PlaySheet
           onMark={() => undefined}
-          sim={{ score, done, onClub: () => setPickerOpen(true), onAction: () => (done ? simReset() : simHit()) }}
+          sim={{
+            score,
+            putts,
+            hasNext: next !== null,
+            onClub: () => setPickerOpen(true),
+            onAction: () => (putts === null ? simHit() : next !== null ? setHole(next) : simReset()),
+          }}
           notice={
             error ? (
               <p className="text-caption text-bad" role="alert">
@@ -170,7 +176,7 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
             ) : null
           }
         >
-          {({ open }) => <SimDetails open={open} onHome={() => setScreen('home')} />}
+          {({ open }) => <SimDetails open={open} onHome={() => setScreen('home')} onNext={next !== null ? () => setHole(next) : null} />}
         </PlaySheet>
         {pickerOpen && <ClubPicker onClose={() => setPickerOpen(false)} />}
       </div>
