@@ -13,7 +13,9 @@ import { type HoleId, type Screen, useStore } from '../store'
 import { CaddiePanel, distanceToPinM, toYards } from './CaddiePanel'
 import { GpsNotice, GpsStatusText } from './GpsBadge'
 import { HoleMap } from './HoleMap'
+import { HolePill } from './HolePill'
 import { teeLabel } from './Home'
+import { GpsRow, PlaySheet } from './PlaySheet'
 
 export type HoleMode = Exclude<Screen, 'home'>
 
@@ -49,6 +51,11 @@ export function holeLine(meta: Meta, tee: string): string {
 /** The hole after this one in the round, or null on the last (or on a hole outside the round). */
 export function nextHole(hole: HoleId): HoleId | null {
   return hole === 10 ? 11 : hole === 11 ? 12 : null
+}
+
+/** The hole before this one in the round, or null on the first. */
+export function prevHole(hole: HoleId): HoleId | null {
+  return hole === 12 ? 11 : hole === 11 ? 10 : null
 }
 
 const PLAIN_BUTTON = 'flex h-12 flex-1 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-body text-ink'
@@ -92,6 +99,45 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
       </button>
     </div>
   )
+  // Part 25: Play is the map with a hole pill above and one thin bar below.
+  if (screen === 'play') {
+    return (
+      <div className="relative h-full bg-surface text-ink">
+        <HoleMap bundle={bundle} tee={tee} parts={parts} />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}>
+          <HolePill prev={prevHole(hole)} next={next} />
+        </div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
+          <PlaySheet
+            onMark={() => undefined}
+            notice={
+              <>
+                {error && (
+                  <p className="text-caption text-bad" role="alert">
+                    Hole {hole} is not ready yet.
+                  </p>
+                )}
+                <GpsRow onRetry={() => setAttempt((n) => n + 1)} />
+              </>
+            }
+          >
+            {() => (
+              <>
+                <p className="num text-caption text-ink-2" role="status">
+                  <GpsStatusText />
+                </p>
+                <button type="button" className={PLAIN_BUTTON.replace('flex-1 ', '')} onClick={() => setScreen('home')}>
+                  End round
+                </button>
+              </>
+            )}
+          </PlaySheet>
+        </div>
+      </div>
+    )
+  }
+
   const panel = (
     <CaddiePanel
       parts={parts}

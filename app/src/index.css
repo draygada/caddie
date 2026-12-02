@@ -181,3 +181,15 @@ body {
     display: none;
   }
 }
+
+/* part 25: the Play sheet opens by growing its row, so the content sets the height */
+.play-details {
+  transition:
+    grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 260ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-details {
+    transition: none;
+  }
+}
