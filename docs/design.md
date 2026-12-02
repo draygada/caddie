@@ -100,6 +100,8 @@ The first screen, every time. The app name, one line of what it does, and two la
 
 ### 4.1 Hole screen
 
+Since part 25 this section describes Simulate only. Play is laid out as in `docs/parts/25-play-redesign.md`: a hole pill, the map, and one thin bar that swipes up; the home page has three buttons (Play course, Simulate, Profile).
+
 Phone, portrait. From top to bottom:
 
 1. **Top bar, 56 px.** Hole number (tap to pick 10, 11, 12), par and yardage from the selected tee as caption text, tee picker, penalty-mode picker as a three-segment control. On the course the two pickers collapse into an overflow menu.
