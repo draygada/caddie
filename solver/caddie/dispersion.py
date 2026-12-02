@@ -362,15 +362,32 @@ class Player:
     putting: PuttingLike
 
 
+def implied_driver_carry(mean_carry: dict[str, float]) -> float:
+    """The driver carry the priors are centred on, from the sampled clubs that were measured.
+
+    With driver shots it is their mean carry. Without them (part 27) it is the mean, over
+    the measured clubs, of the club's mean carry divided by its fraction of driver carry.
+    """
+    if "driver" in mean_carry:
+        return mean_carry["driver"]
+    implied = [
+        mean_carry[c] / PRIOR_CARRY_FRACTION_OF_DRIVER[c] for c in SAMPLED_CLUBS if c in mean_carry
+    ]
+    if not implied:
+        raise ValueError(f"no shots for any sampled club {list(SAMPLED_CLUBS)}")
+    return float(np.mean(implied))
+
+
 def build_player(shots_path: Path, putting: PuttingLike, handicap: int) -> Player:
+    """Fit the sampled clubs that have shots; the rest take their prior (part 27)."""
     shots = load_shots(shots_path)
-    missing = [c for c in SAMPLED_CLUBS if c not in shots]
-    if missing:
-        raise ValueError(f"{shots_path}: no rows for sampled clubs {missing}")
-    driver_mu_hint = float(np.mean(shots["driver"]["carry_m"]))
+    mat = {c: shots[c][shots[c]["lie"] != "rough"] for c in SAMPLED_CLUBS if c in shots}
+    mat = {c: rows for c, rows in mat.items() if len(rows) > 0}
+    if not mat:
+        raise ValueError(f"{shots_path}: no rows for any sampled club {list(SAMPLED_CLUBS)}")
+    driver_mu_hint = implied_driver_carry({c: float(np.mean(r["carry_m"])) for c, r in mat.items()})
     sampled: dict[str, ClubParams] = {}
-    for club in SAMPLED_CLUBS:
-        rows = shots[club][shots[club]["lie"] != "rough"]
+    for club, rows in mat.items():
         cp = fit_club(club, rows, handicap, driver_mu_hint)
         lo, hi = SIGMA_THETA_SANE
         if not lo <= cp.sigma_theta_deg <= hi:
@@ -380,7 +397,36 @@ def build_player(shots_path: Path, putting: PuttingLike, handicap: int) -> Playe
         if cp.p <= P_BOUNDS[0] + 1e-3 or cp.p >= P_BOUNDS[1] - 1e-3:  # bounded MLE stops short
             log.warning("%s: p = %.3f pinned at a bound of %s", club, cp.p, P_BOUNDS)
         sampled[club] = cp
-    rough_rows = shots["7i"][shots["7i"]["lie"] == "rough"]
+    unmeasured = [c for c in SAMPLED_CLUBS if c not in sampled]
+    if unmeasured:
+        log.warning(
+            "interim player: %s not measured, taken from the prior at a driver carry of %.0f m "
+            "implied by %s",
+            ", ".join(unmeasured),
+            driver_mu_hint,
+            ", ".join(sampled),
+        )
+        # Carry and roll come from the prior. Spread and p are the mean of the measured
+        # clubs': the golfer's own, borrowed, not the generic band.
+        measured = list(sampled.values())
+        mean_p = float(np.mean([cp.p for cp in measured]))
+        sigma_theta = float(np.mean([cp.sigma_theta_deg for cp in measured]))
+        sigma_d = float(np.mean([cp.sigma_d for cp in measured]))
+        for club in unmeasured:
+            mu_c, _, _, mu_r, sigma_r = params_from_stats(prior_for(club, handicap, driver_mu_hint))
+            sampled[club] = ClubParams(
+                mu_c=mu_c,
+                sigma_theta_deg=sigma_theta,
+                sigma_d=sigma_d,
+                p=mean_p,
+                mu_r=mu_r,
+                sigma_r=sigma_r,
+                sampled=False,
+                stats=None,
+            )
+    rough_rows = (
+        shots["7i"][shots["7i"]["lie"] == "rough"] if "7i" in shots else shots[next(iter(mat))][:0]
+    )
     rough = fit_rough_multipliers(sampled["7i"], rough_rows, handicap)
     lie = {
         "tee": {"carry": 1.0, "sigma": 1.0, "roll": 1.0},

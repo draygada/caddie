@@ -584,3 +584,87 @@ def test_cli_fit_course_log_changes_exactly_the_clubs_hit(tmp_path):
     assert {k: v for k, v in course.items() if k != "clubs"} == {
         k: v for k, v in base.items() if k != "clubs"
     }
+
+
+# --- part 27: interim player from the clubs measured so far -----------------------------
+
+
+def test_implied_driver_carry():
+    from caddie.dispersion import implied_driver_carry
+
+    # With driver shots it is their mean carry, whatever else is there.
+    assert implied_driver_carry({"driver": 210.0, "sw": 80.0}) == 210.0
+    # Without them: the mean of each measured club's carry over its fraction of driver carry.
+    assert implied_driver_carry({"sw": 86.0, "9i": 118.0}) == pytest.approx(
+        (86.0 / 0.40 + 118.0 / 0.55) / 2
+    )
+    assert implied_driver_carry({"9i": 110.0}) == pytest.approx(200.0)
+    with pytest.raises(ValueError):
+        implied_driver_carry({})
+
+
+@pytest.fixture(scope="module")
+def two_club_shots_csv(tmp_path_factory):
+    rng = np.random.default_rng(27)
+    spec = {
+        "9i": (50, 118.0, 0.06, 0.06, 5.0, 3.0, 2.0),
+        "sw": (50, 86.0, 0.07, 0.06, 5.0, 1.5, 1.5),
+    }
+    lines = ["club,carry_m,total_m,lateral_m,lie,date"]
+    for club, (n, mu, sd, p, st, mr, sr) in spec.items():
+        for row in _synthetic_shots(rng, n, mu, sd, p, st, mr, sr, "mat"):
+            lines.append(
+                f"{club},{row['carry_m']:.2f},{row['total_m']:.2f},{row['lateral_m']:.2f},mat,2026-12-01"
+            )
+    path = tmp_path_factory.mktemp("shots2") / "shots.csv"
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def test_build_player_with_only_two_sampled_clubs(two_club_shots_csv, caplog):
+    from caddie.dispersion import (
+        CLUB_ORDER,
+        PRIOR_CARRY_FRACTION_OF_DRIVER,
+        ROUGH_DEFAULTS,
+        build_player,
+        implied_driver_carry,
+        load_shots,
+    )
+
+    with caplog.at_level("WARNING"):
+        player = build_player(two_club_shots_csv, StubPutting(), handicap=15)
+    assert list(player.clubs) == CLUB_ORDER
+
+    for club in ("sw", "9i"):
+        assert player.clubs[club].sampled and player.clubs[club].stats.n == 50
+
+    shots = load_shots(two_club_shots_csv)
+    driver = implied_driver_carry({c: float(np.mean(shots[c]["carry_m"])) for c in shots})
+    mean_p = (player.clubs["sw"].p + player.clubs["9i"].p) / 2
+    for club in ("driver", "5h", "7i"):
+        cp = player.clubs[club]
+        assert not cp.sampled and cp.stats is None, club
+        assert cp.mu_c == pytest.approx(PRIOR_CARRY_FRACTION_OF_DRIVER[club] * driver)
+        # Spread is borrowed from the clubs that were hit, not from the generic band.
+        assert cp.sigma_theta_deg == pytest.approx(
+            (player.clubs["sw"].sigma_theta_deg + player.clubs["9i"].sigma_theta_deg) / 2
+        )
+        assert cp.sigma_d == pytest.approx(
+            (player.clubs["sw"].sigma_d + player.clubs["9i"].sigma_d) / 2
+        )
+        assert cp.p == pytest.approx(mean_p)
+
+    # The clubs in between still come from interpolate_clubs, longest first.
+    carries = [player.clubs[c].mu_c for c in CLUB_ORDER]
+    assert carries == sorted(carries, reverse=True)
+    assert player.lie["rough"] == ROUGH_DEFAULTS
+    assert any("not measured" in r.message and "driver" in r.message for r in caplog.records)
+
+
+def test_build_player_needs_at_least_one_sampled_club(tmp_path):
+    from caddie.dispersion import build_player
+
+    path = tmp_path / "shots.csv"
+    path.write_text("club,carry_m,total_m,lateral_m,lie,date\npw,100,104,1,mat,2026-12-01\n")
+    with pytest.raises(ValueError):
+        build_player(path, StubPutting(), handicap=15)
