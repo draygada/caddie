@@ -3,9 +3,6 @@
  * good it is to finish there and how likely. Built from the finishes the aim already draws.
  * Pure TypeScript.
  */
-import type { Feature, FeatureCollection, Polygon } from 'geojson'
-
-import { gridToLonLat } from './geo'
 import { rampColour, type RGB, STOPS } from './heatmap'
 import type { HoleBundle, Meta } from './types'
 
@@ -97,24 +94,84 @@ export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[])
   return cells.sort((p, q) => p.r - q.r || p.c - q.c)
 }
 
-export type ZoneFeature = Feature<Polygon, { colour: string; opacity: number }>
+/** Pixels per grid cell in the zone picture. */
+export const ZONE_PX_PER_CELL = 4
+/** Standard deviation of the Gaussian each cell is spread with, in cells. */
+export const ZONE_BLUR_CELLS = 1
+/** The spread is cut off here, and the picture has this much margin around the cells. */
+const REACH_CELLS = 3
 
-/** One square per cell, drawn as the 5 m cell it is (docs/design.md section 5: do not smooth). */
-export function zoneFeatures(meta: Meta, cells: ZoneCell[]): FeatureCollection<Polygon, { colour: string; opacity: number }> {
+export interface ZoneRaster {
+  width: number
+  height: number
+  /** RGBA, straight alpha, row 0 at the far (high y) edge. */
+  data: Uint8ClampedArray
+  /** The box the picture covers, in grid metres. */
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+/**
+ * The zone as a smooth picture: each cell's colour and opacity spread with a Gaussian, so the
+ * patch has no squares and fades out at its edge. Colours are mixed weighted by opacity.
+ */
+export function zoneRaster(meta: Meta, cells: ZoneCell[]): ZoneRaster | null {
+  if (cells.length === 0) return null
+  const k = ZONE_PX_PER_CELL
   const m = meta.cell_m
-  const corner = (x: number, y: number) => {
-    const { lon, lat } = gridToLonLat(meta, { x, y })
-    return [lon, lat]
+  let c0 = Infinity
+  let c1 = -Infinity
+  let r0 = Infinity
+  let r1 = -Infinity
+  for (const z of cells) {
+    c0 = Math.min(c0, z.c)
+    c1 = Math.max(c1, z.c)
+    r0 = Math.min(r0, z.r)
+    r1 = Math.max(r1, z.r)
   }
-  const features: ZoneFeature[] = cells.map((z) => {
-    const x = z.c * m
-    const y = z.r * m
+  c0 -= REACH_CELLS
+  r0 -= REACH_CELLS
+  c1 += REACH_CELLS
+  r1 += REACH_CELLS
+  const width = (c1 - c0 + 1) * k
+  const height = (r1 - r0 + 1) * k
+  const alpha = new Float32Array(width * height)
+  const rgb = new Float32Array(width * height * 3)
+  const reachPx = REACH_CELLS * k
+  const twoVar = 2 * (ZONE_BLUR_CELLS * k) ** 2
+  for (const z of cells) {
     const [red, green, blue] = zoneColour(z)
-    return {
-      type: 'Feature',
-      properties: { colour: `rgb(${red},${green},${blue})`, opacity: z.opacity },
-      geometry: { type: 'Polygon', coordinates: [[corner(x, y), corner(x + m, y), corner(x + m, y + m), corner(x, y + m), corner(x, y)]] },
+    // The cell centre in picture pixels; y runs down the picture, so rows are mirrored.
+    const cx = (z.c - c0 + 0.5) * k
+    const cy = (r1 - z.r + 0.5) * k
+    for (let y = Math.max(0, Math.floor(cy - reachPx)); y <= Math.min(height - 1, Math.ceil(cy + reachPx)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - reachPx)); x <= Math.min(width - 1, Math.ceil(cx + reachPx)); x++) {
+        const d2 = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2
+        if (d2 > reachPx * reachPx) continue
+        const w = Math.exp(-d2 / twoVar) * z.opacity
+        const i = y * width + x
+        alpha[i] += w
+        rgb[i * 3] += w * red
+        rgb[i * 3 + 1] += w * green
+        rgb[i * 3 + 2] += w * blue
+      }
     }
-  })
-  return { type: 'FeatureCollection', features }
+  }
+  // Spreading lowers the peak, so scale it back: the strongest pixel is as opaque as the strongest cell.
+  let peak = 0
+  for (let i = 0; i < alpha.length; i++) peak = Math.max(peak, alpha[i])
+  let strongest = 0
+  for (const z of cells) strongest = Math.max(strongest, z.opacity)
+  const full = strongest > 0 ? peak / strongest : 1
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let i = 0; i < width * height; i++) {
+    if (alpha[i] === 0) continue
+    data[i * 4] = Math.round(rgb[i * 3] / alpha[i])
+    data[i * 4 + 1] = Math.round(rgb[i * 3 + 1] / alpha[i])
+    data[i * 4 + 2] = Math.round(rgb[i * 3 + 2] / alpha[i])
+    data[i * 4 + 3] = Math.round(255 * Math.min(1, alpha[i] / full))
+  }
+  return { width, height, data, x0: c0 * m, y0: r0 * m, x1: (c1 + 1) * m, y1: (r1 + 1) * m }
 }

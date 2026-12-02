@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { gridToLonLat } from './geo'
 import { rampColour, STOPS } from './heatmap'
-import { landingZone, ZONE_MAX_OPACITY, ZONE_SPAN_STROKES, type ZoneCell, zoneFeatures } from './landingZone'
+import {
+  landingZone,
+  ZONE_BLUR_CELLS,
+  ZONE_MAX_OPACITY,
+  ZONE_PX_PER_CELL,
+  ZONE_SPAN_STROKES,
+  type ZoneCell,
+  type ZoneRaster,
+  zoneRaster,
+} from './landingZone'
 import { readToyBundle } from './toyFiles'
 
 const b = readToyBundle()
@@ -77,30 +85,44 @@ describe('landingZone', () => {
   })
 })
 
-describe('zoneFeatures', () => {
-  it('is one closed square per cell at the cell corners, with its colour and opacity', () => {
-    const fc = zoneFeatures(b.meta, [
-      { r: 1, c: 2, t: 0, opacity: 0.4, penalty: false },
-      { r: 3, c: 3, t: 1, opacity: 0.1, penalty: false },
-      { r: 3, c: 9, t: 1, opacity: 0.2, penalty: true },
-    ])
-    expect(fc.features).toHaveLength(3)
-    const [first, second, third] = fc.features
-    if (first.geometry.type !== 'Polygon') throw new Error('not a polygon')
-    const ring = first.geometry.coordinates[0]
-    const corner = (x: number, y: number) => {
-      const { lon, lat } = gridToLonLat(b.meta, { x, y })
-      return [lon, lat]
-    }
-    expect(ring).toEqual([corner(10, 5), corner(15, 5), corner(15, 10), corner(10, 10), corner(10, 5)])
-    // Hot is where to land: the best spot is the yellow stop, a stroke worse the blue one.
-    expect(first.properties).toEqual({ colour: 'rgb(232,212,90)', opacity: 0.4 })
-    expect(second.properties).toEqual({ colour: 'rgb(46,111,158)', opacity: 0.1 })
-    // Red is only ever a penalty cell.
-    expect(third.properties).toEqual({ colour: 'rgb(179,38,30)', opacity: 0.2 })
+describe('zoneRaster', () => {
+  const lone: ZoneCell = { r: 1, c: 2, t: 0, opacity: 0.4, penalty: false }
+  const px = (z: ZoneRaster, x: number, y: number) => Array.from(z.data.slice((y * z.width + x) * 4, (y * z.width + x) * 4 + 4))
+
+  it('no cells is no picture', () => {
+    expect(zoneRaster(b.meta, [])).toBeNull()
   })
 
-  it('no cells is an empty collection', () => {
-    expect(zoneFeatures(b.meta, []).features).toEqual([])
+  it('covers the cells plus a three cell margin, at four pixels a cell', () => {
+    expect(ZONE_PX_PER_CELL).toBe(4)
+    expect(ZONE_BLUR_CELLS).toBe(1)
+    const z = zoneRaster(b.meta, [lone])
+    if (!z) throw new Error('no raster')
+    expect([z.width, z.height]).toEqual([28, 28])
+    expect([z.x0, z.y0, z.x1, z.y1]).toEqual([-5, -10, 30, 25])
+    expect(z.data).toHaveLength(28 * 28 * 4)
+  })
+
+  it('a lone cell is its own colour, most opaque at its centre and clear at the edge of the picture', () => {
+    const z = zoneRaster(b.meta, [lone])
+    if (!z) throw new Error('no raster')
+    const centre = px(z, 14, 14)
+    expect(centre.slice(0, 3)).toEqual([232, 212, 90])
+    // The strongest pixel is as opaque as the strongest cell, so smoothing does not wash the zone out.
+    expect(Math.max(...Array.from(z.data).filter((_, i) => i % 4 === 3))).toBe(Math.round(255 * 0.4))
+    expect(centre[3]).toBeGreaterThan(px(z, 18, 14)[3])
+    expect(px(z, 18, 14)[3]).toBeGreaterThan(px(z, 23, 14)[3])
+    expect(px(z, 0, 0)[3]).toBe(0)
+    // Row 0 is the far edge: the cell (row 1) sits below the middle of nothing, mirrored in y.
+    expect(px(z, 14, 13)[3]).toBe(centre[3])
+  })
+
+  it('blends between a yellow cell and a blue one beside it', () => {
+    const z = zoneRaster(b.meta, [lone, { r: 1, c: 3, t: 1, opacity: 0.4, penalty: false }])
+    if (!z) throw new Error('no raster')
+    const red = px(z, 15, 14)[0]
+    expect(red).toBeLessThan(232)
+    expect(red).toBeGreaterThan(46)
+    expect(px(z, 10, 14)[0]).toBeGreaterThan(px(z, 21, 14)[0])
   })
 })

@@ -4,12 +4,12 @@
  * shots with the current club finishes. Replaces the fixed aim arrow and its labels.
  * Part 26 adds the landing zone: the same finishes as a small heat map.
  */
-import { type GeoJSONSource, type Map as MLMap, Marker } from 'maplibre-gl'
+import { type GeoJSONSource, type ImageSource, type Map as MLMap, Marker } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 
 import type { Aim } from '../lib/aim'
 import { gridToLonLat, lonLatToGrid } from '../lib/geo'
-import { landingZone, zoneFeatures } from '../lib/landingZone'
+import { landingZone, type ZoneRaster, zoneRaster } from '../lib/landingZone'
 import { whenStyleReady } from '../lib/mapReady'
 import type { ActionOutcome } from '../lib/rollout'
 import { clubDisplayName, token } from '../lib/tokens'
@@ -49,6 +49,24 @@ export function aimFeatures(meta: Meta, ball: XY, aim: Aim | null, finishes: Act
     geometry: { type: 'Point' as const, coordinates: lonLat(meta, f) },
   }))
   return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.target, pin), line('aim', ball, aim.target)] }
+}
+
+/** The zone picture as a PNG data URL. Browser only. */
+function rasterUrl(z: ZoneRaster): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = z.width
+  canvas.height = z.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return ''
+  const img = ctx.createImageData(z.width, z.height)
+  img.data.set(z.data)
+  ctx.putImageData(img, 0, 0)
+  return canvas.toDataURL('image/png')
+}
+
+/** Top left, top right, bottom right, bottom left: the order a MapLibre image source wants. */
+function rasterCorners(meta: Meta, z: ZoneRaster): [[number, number], [number, number], [number, number], [number, number]] {
+  return [lonLat(meta, { x: z.x0, y: z.y1 }), lonLat(meta, { x: z.x1, y: z.y1 }), lonLat(meta, { x: z.x1, y: z.y0 }), lonLat(meta, { x: z.x0, y: z.y0 })]
 }
 
 function ringElement(): HTMLElement {
@@ -128,22 +146,23 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   // caddie's recommendation, so it does not follow the ring.
   useEffect(() => {
     if (!bundle) return
-    const cells = zone && ball && recOutcome ? landingZone(bundle, recOutcome.finishes) : []
-    const data = zoneFeatures(bundle.meta, cells)
+    const meta = bundle.meta
+    const raster = zone && ball && recOutcome ? zoneRaster(meta, landingZone(bundle, recOutcome.finishes)) : null
     return whenStyleReady(map, () => {
-      const source = map.getSource(ZONE) as GeoJSONSource | undefined
-      if (source) {
-        source.setData(data)
+      if (!raster) {
+        if (map.getLayer(ZONE)) map.setLayoutProperty(ZONE, 'visibility', 'none')
         return
       }
-      map.addSource(ZONE, { type: 'geojson', data })
+      const image = { url: rasterUrl(raster), coordinates: rasterCorners(meta, raster) }
+      const source = map.getSource(ZONE) as ImageSource | undefined
+      if (source) {
+        source.updateImage(image)
+        map.setLayoutProperty(ZONE, 'visibility', 'visible')
+        return
+      }
+      map.addSource(ZONE, { type: 'image', ...image })
       map.addLayer(
-        {
-          id: ZONE,
-          type: 'fill',
-          source: ZONE,
-          paint: { 'fill-color': ['get', 'colour'], 'fill-opacity': ['get', 'opacity'], 'fill-antialias': false },
-        },
+        { id: ZONE, type: 'raster', source: ZONE, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } },
         map.getLayer(`${SOURCE}-dots`) ? `${SOURCE}-dots` : undefined,
       )
     })
