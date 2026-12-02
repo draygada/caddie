@@ -3,7 +3,7 @@
  * corrected, the simulated scores for the hole from here, why the caddie picked this shot,
  * and the round's housekeeping. Nothing here is needed to hit the next shot.
  */
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { lieAt } from '../lib/grid'
 import type { FinishKind } from '../lib/rollout'
@@ -14,8 +14,7 @@ import { activeLog, currentAim, currentOutcome, holeScore, useStore } from '../s
 import { CaddiePick } from './AimPanel'
 import { aimOffsetYd, aimText, lieLine } from './CaddiePanel'
 import { GpsStatusText } from './GpsBadge'
-import { LearnBadge } from './LearnBadge'
-import { ExportLogButton, shotLabel } from './ShotLogger'
+import { shotLabel } from './ShotLogger'
 
 export const SCORE_RUNS = 1000
 
@@ -206,22 +205,71 @@ function WhyThisShot() {
   )
 }
 
+export const END_ROUND = {
+  title: 'End this round?',
+  body: 'Your score and the shots you marked stay saved on this phone.',
+  stay: 'Keep playing',
+  leave: 'End round',
+}
+
+/** Asks before leaving the round. Opens on the safe choice; Escape and the backdrop keep playing. */
+function EndRoundDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  const stay = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    stay.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onStay()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onStay])
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" onClick={onStay}>
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="end-title"
+        aria-describedby="end-body"
+        className="safe-bottom flex w-full max-w-sm flex-col gap-4 rounded-2xl bg-surface p-5 text-ink shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="end-title" style={{ fontSize: '22px', fontWeight: 600, lineHeight: 1.2 }}>
+            {END_ROUND.title}
+          </h2>
+          <p id="end-body" className="text-body text-ink-2">
+            {END_ROUND.body}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button ref={stay} type="button" className={`${PLAIN} h-14 flex-1 font-medium`} onClick={onStay}>
+            {END_ROUND.stay}
+          </button>
+          <button type="button" className="flex h-14 flex-1 items-center justify-center rounded-lg bg-bad px-3 text-body font-semibold text-white" onClick={onLeave} data-testid="end-confirm">
+            {END_ROUND.leave}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function PlayDetails({ open, editing, onEnd }: { open: boolean; editing: boolean; onEnd: () => void }) {
+  const [asking, setAsking] = useState(false)
   return (
     <>
       {editing && <ScoreEditor />}
       <FromHere open={open} />
       <WhyThisShot />
       <section aria-label="Round" className="flex flex-col gap-2 border-t border-line pt-4">
-        <LearnBadge />
-        <ExportLogButton />
-        <button type="button" className={PLAIN} onClick={onEnd}>
+        <button type="button" className="flex h-14 items-center justify-center rounded-lg bg-bad px-3 text-body font-semibold text-white" onClick={() => setAsking(true)} data-testid="end-round">
           End round
         </button>
         <p className="num pt-1 text-caption text-ink-2" role="status">
           <GpsStatusText />
         </p>
       </section>
+      {asking && <EndRoundDialog onStay={() => setAsking(false)} onLeave={onEnd} />}
     </>
   )
 }

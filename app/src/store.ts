@@ -168,7 +168,8 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
   ...initialState,
-  setScreen: (screen) => set({ screen }),
+  // Part 25: on the course the caddie always plans with the shots marked there.
+  setScreen: (screen) => set(screen === 'play' ? { screen, learn: true } : { screen }),
   setHole: (hole) => set({ hole }),
   setMode: (mode) => set({ mode }),
   setTee: (tee) => {

@@ -83,3 +83,13 @@ describe('score (part 25)', () => {
     expect(score()).toBe(1)
   })
 })
+
+describe('course learning (part 25)', () => {
+  it('is turned on by entering Play, and left alone by Simulate', () => {
+    expect(useStore.getState().learn).toBe(false)
+    useStore.getState().setScreen('simulate')
+    expect(useStore.getState().learn).toBe(false)
+    useStore.getState().setScreen('play')
+    expect(useStore.getState().learn).toBe(true)
+  })
+})

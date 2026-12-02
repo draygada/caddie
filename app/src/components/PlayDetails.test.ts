@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { pinCostText, scoreBins, shareSegments } from './PlayDetails'
+import { END_ROUND, pinCostText, scoreBins, shareSegments } from './PlayDetails'
 
 describe('sheet details (part 25)', () => {
   it('shifts the simulated strokes by the strokes already taken', () => {
@@ -25,5 +25,11 @@ describe('sheet details (part 25)', () => {
     const segments = shareSegments({ fairway: 0.62, rough: 0.25, bunker: 0.001, green: 0.05, penalty: 0.079 })
     expect(segments.map((s) => s.label)).toEqual(['Fairway', 'Rough', 'Penalty', 'Green'])
     expect(segments.map((s) => s.percent)).toEqual([62, 25, 8, 5])
+  })
+
+  it('asks before ending the round and says nothing is lost', () => {
+    expect(END_ROUND.title).toBe('End this round?')
+    expect(END_ROUND.body).toMatch(/stay saved/)
+    expect([END_ROUND.stay, END_ROUND.leave]).toEqual(['Keep playing', 'End round'])
   })
 })
