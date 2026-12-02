@@ -22,6 +22,7 @@ Hit draws one shot from the player's model with `sampleShot` (part 12): the same
 
 - The ball moves to where the next shot is played from: where it came to rest, or the drop spot after water or out of bounds (drop mode, as the app plays).
 - The score goes up by one, and by one more for a penalty.
+- **A penalty says so.** When the shot just hit went out of bounds or into water, a red notice sits above the bottom bar until the next shot, an undo or a restart: "Out of bounds" or "In the water", and under it "One penalty stroke added. Your next shot is from the drop." It is the 21st.dev error message the owner supplied (`ui/error-message.tsx`), in the app's own colours, announced as an alert.
 - The shot is drawn on the map as a line from where it was hit to where it came to rest, red if it was a penalty, with the lines of the earlier shots kept. The target and the chosen club go back to the caddie for the next shot.
 - **On the green the hole ends.** Putts are not simulated one by one. The score takes the expected number of putts from the putting table for the distance left to the pin (`expectedPutts`, part 12), the same number the solver uses for a ball on the green, so the score ends with one decimal: three shots and 1.9 expected putts read 4.9. The bar then reads "On the green" with the putts ("1.9 putts"), and nothing more can be hit. The right button becomes "Next hole" on holes 10 and 11 and "Again" on hole 12, the last of the round.
 
@@ -56,7 +57,7 @@ export function simDone(s): boolean
 1. **Store.** `simHit`, `simUndo`, `simReset`, `simScore`, `simDone`. Tests on the toy hole with a fixed seed: a hit moves the ball to where the shot ended and adds a stroke; a penalty adds two and moves the ball to the drop; a shot that reaches the green ends the hole with the expected putts for the distance left; nothing is hit after that; undo puts the ball back and reopens the hole; reset returns to the tee; changing hole clears the shots; `logs` never changes.
 2. **Bar.** `PlaySheet` takes its score, its right button and an optional club action from its parent, so Play and Simulate share it. Tests on the helpers: the bar text on the green; the Hit, Next hole and Again labels.
 3. **Club picker.** `ClubPicker`. Tests: the rows for a lie, with the driver only on the tee.
-4. **Trail and details.** `SimTrail` on the map and `SimDetails` in the sheet. Tests: one line per shot with its penalty flag; the shot list lines.
+4. **Trail and details.** `SimTrail` on the map and `SimDetails` in the sheet. Tests: one line per shot with its penalty flag; the shot list lines; the penalty notice for out of bounds, for water, and none for a clean shot.
 5. **Screen.** `HoleScreen` gives Simulate the Play layout; the ball starts on the tee. `panelParts` test.
 
 ## Done when

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { testMeta } from '../lib/testBundle'
 import { gridToLonLat } from '../lib/geo'
 import { pickerRows } from './ClubPicker'
-import { puttLine, simShotLine } from './SimDetails'
+import { penaltyNotice, puttLine, simShotLine } from './SimDetails'
 import { simTrailFeatures } from './SimTrail'
 
 const shot = { from: { x: 20, y: 5 }, to: { x: 24, y: 205 }, club: 'driver', lie: 1 as const, endLie: 3 as const, penalty: false }
@@ -52,5 +52,24 @@ describe('puttLine', () => {
   it('says how far the ball is from the pin in feet and the putts expected from there', () => {
     expect(puttLine(6.096, 1.87)).toBe('20 ft from the pin, 1.9 putts expected')
     expect(puttLine(0.3, 1)).toBe('1 ft from the pin, 1.0 putts expected')
+  })
+})
+
+describe('penaltyNotice', () => {
+  const base = { from: { x: 0, y: 0 }, to: { x: 0, y: 200 }, club: 'driver', lie: 1 as const }
+  const added = 'One penalty stroke added. Your next shot is from the drop.'
+
+  it('says out of bounds when the last shot went out, on the map or off it', () => {
+    expect(penaltyNotice({ ...base, endLie: 7, penalty: true })).toEqual({ title: 'Out of bounds', message: added })
+    expect(penaltyNotice({ ...base, endLie: 0, penalty: true })).toEqual({ title: 'Out of bounds', message: added })
+  })
+
+  it('says in the water for water', () => {
+    expect(penaltyNotice({ ...base, endLie: 6, penalty: true })).toEqual({ title: 'In the water', message: added })
+  })
+
+  it('says nothing after a clean shot or before any shot', () => {
+    expect(penaltyNotice({ ...base, endLie: 3, penalty: false })).toBeNull()
+    expect(penaltyNotice(undefined)).toBeNull()
   })
 })

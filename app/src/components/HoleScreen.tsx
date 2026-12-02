@@ -20,7 +20,8 @@ import { HolePill } from './HolePill'
 import { teeLabel } from './Home'
 import { PlayDetails } from './PlayDetails'
 import { GpsRow, PlaySheet } from './PlaySheet'
-import { SimDetails } from './SimDetails'
+import { penaltyNotice, SimDetails } from './SimDetails'
+import { ErrorMessage } from './ui/error-message'
 
 export type HoleMode = Exclude<Screen, 'home'>
 
@@ -94,6 +95,8 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
   const score = useStore((s) => simScore(s))
   const putts = useStore((s) => s.sim.putts)
   const simHit = useStore((s) => s.simHit)
+  const lastShot = useStore((s) => s.sim.shots[s.sim.shots.length - 1])
+  const penalty = penaltyNotice(lastShot)
   const simReset = useStore((s) => s.simReset)
   // There is no GPS to place the ball: it starts on the selected tee.
   useEffect(() => {
@@ -169,11 +172,14 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
             onAction: () => (putts === null ? simHit() : next !== null ? setHole(next) : simReset()),
           }}
           notice={
-            error ? (
-              <p className="text-caption text-bad" role="alert">
-                Hole {hole} is not ready yet.
-              </p>
-            ) : null
+            <>
+              {error && (
+                <p className="text-caption text-bad" role="alert">
+                  Hole {hole} is not ready yet.
+                </p>
+              )}
+              {penalty && <ErrorMessage title={penalty.title} message={penalty.message} />}
+            </>
           }
         >
           {({ open }) => <SimDetails open={open} onHome={() => setScreen('home')} onNext={next !== null ? () => setHole(next) : null} />}

@@ -10,9 +10,8 @@ const aim: Aim = { club: '7i', dir_deg: 3, target: { x: 30, y: 40 }, toTargetM: 
 describe('labels on the map (part 22)', () => {
   it('the target reads the club and the distance to it; the second line reads what is left', () => {
     expect(targetLabel(aim)).toBe('7 iron · 150 yd')
-    // Part 26: one absolute number, the fairway share, or the green share when it is at least as large.
-    expect(targetLabel(aim, { fairway: 0.5, rough: 0.42, bunker: 0.08, green: 0, penalty: 0 })).toBe('7 iron · 150 yd · fairway 50%')
-    expect(targetLabel(aim, { fairway: 0.2, rough: 0.23, bunker: 0.06, green: 0.506, penalty: 0 })).toBe('7 iron · 150 yd · green 51%')
+    // The pill carries no fairway or green share: where the shots finish is in the sheet.
+    expect(targetLabel(aim)).not.toContain('%')
     expect(restLabel(aim)).toBe('100 yd to pin')
     // Part 26: with the ring out of reach the pills say what the club does.
     const far = { ...aim, toTargetM: 300, toPinM: 10, stopM: 137.16, restM: 182.88 }
