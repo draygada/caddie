@@ -299,6 +299,9 @@ CLUB_KEYS = {"mu_c", "sigma_theta_deg", "sigma_d", "p", "mu_r", "sigma_r", "samp
 NIG_KEYS = {"m", "kappa", "alpha", "beta"}
 
 
+BUNKER_ONLY = {"roll_from", "p", "max_total_m"}  # part 32
+
+
 def test_player_json_matches_contract(synthetic_shots_csv, tmp_path):
     from caddie.dispersion import CLUB_ORDER, build_player, write_player_json
 
@@ -321,10 +324,17 @@ def test_player_json_matches_contract(synthetic_shots_csv, tmp_path):
         else:
             assert cp["stats"] is None
     assert set(doc["lie"]) == {"tee", "fairway", "rough", "bunker"}
-    for v in doc["lie"].values():
-        assert set(v) == {"carry", "sigma", "roll"}
+    for name, v in doc["lie"].items():
+        assert set(v) == {"carry", "sigma", "roll"} | (BUNKER_ONLY if name == "bunker" else set())
     assert doc["lie"]["tee"] == doc["lie"]["fairway"] == {"carry": 1.0, "sigma": 1.0, "roll": 1.0}
-    assert doc["lie"]["bunker"] == {"carry": 0.8, "sigma": 1.6, "roll": 0.0}
+    assert doc["lie"]["bunker"] == {
+        "carry": 0.8,
+        "sigma": 1.6,
+        "roll": 0.0,
+        "roll_from": 1.0,
+        "p": 0.40,
+        "max_total_m": 106.07,
+    }  # part 32
     assert 0.85 <= doc["lie"]["rough"]["carry"] <= 0.95
     assert doc["putting"] == CONTRACT_PUTTING
     # point estimates are consistent with the stored posterior state

@@ -28,7 +28,7 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
 | Dispersion | Direction N(mu_theta, sigma_theta), mu_theta a per club offset (part 28; 0 before it). Carry = mu_c (1 + sigma_d X), X ~ (1-p) N(0,1) + p N(-2,1). Roll N(mu_r, sigma_r). |
 | Data | 50 shots each SW, 9i, 7i, 5-hybrid; 100 driver; 20 rough 7i. Source: STMax launch monitor export. Canonical CSV columns `club, carry_m, total_m, lateral_m, lie, date`. |
 | Fit | Conjugate Bayesian update (Ch 4.2) for carry, direction, roll from a Broadie-Ko skill-band prior; the posterior sufficient statistics are stored in `player.json`. scipy MLE for p with mishit mean fixed at -2, p in [0.02, 0.25]. Unsampled clubs linear in carry. |
-| Lie | rough: carry x0.9, sigmas x1.3, roll x0.5. bunker: carry x0.8, sigmas x1.6, roll x0. tee = fairway. |
+| Lie | rough: carry x0.9, sigmas x1.3, roll x0.5. bunker (part 32): carry x0.8, sigmas x1.6, mishit p = 0.40 for every club, carry plus roll capped at 106.07 m (116 yd, the Arccos 15-index fairway bunker plateau), roll set by the landing lie only; a ball landing in a bunker does not roll. tee = fairway. |
 | Putting | Green cells terminal: U = -E[putts](distance to pin) from a Shot Scope make-rate curve. |
 | Penalties | `penalty_mode` in {mulligan, drop, replay}. mulligan: rehit from origin, +0. drop: nearest fairway cell on the entry side, +1. replay: from origin, +1. One solve per mode. |
 | Solver | Value iteration, gamma = 1, K = 200 fixed Halton draws per club shared across sweeps, stop at residual < 0.01. |
@@ -61,7 +61,7 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
     "tee":     {"carry": 1.0, "sigma": 1.0, "roll": 1.0},
     "fairway": {"carry": 1.0, "sigma": 1.0, "roll": 1.0},
     "rough":   {"carry": 0.9, "sigma": 1.3, "roll": 0.5},
-    "bunker":  {"carry": 0.8, "sigma": 1.6, "roll": 0.0}
+    "bunker":  {"carry": 0.8, "sigma": 1.6, "roll": 0.0, "roll_from": 1.0, "p": 0.40, "max_total_m": 106.07}
   },
   "putting": {"distance_m": [1, 2, 3, 4, 6, 8, 10, 15, 25], "expected_putts": [1.07, 1.41, 1.64, 1.78, 1.85, 1.93, 1.98, 2.15, 2.4]}
 }
@@ -82,6 +82,8 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
   "polygons": {"fairway": [[[x, y], "..."]], "green": [], "bunker": [], "water": [], "ob": [], "tee": [], "rough": []}
 }
 ```
+
+Lie entries: `carry` and `sigma` scale shots played from that lie; `roll` scales the roll of a ball that lands on that lie. Three optional keys apply to shots played from the lie (part 32): `roll_from` (roll multiplier from this lie, default `roll`), `p` (mishit probability for every club, replacing the club's own `p`) and `max_total_m` (cap on carry plus roll, no cap if absent).
 
 `stats` is the conjugate posterior state per sampled club (Normal-Inverse-Gamma for carry and roll with unknown mean and variance; Inverse-Gamma for the direction variance with mean fixed at 0). The point estimates `mu_c`, `sigma_d`, `mu_r`, `sigma_r`, `sigma_theta_deg` are the posterior means derived from `stats` at write time, and the MVP reads only the point estimates. The stretch goal (on-course learning, part 15) updates `stats` one shot at a time in the app and recomputes the point estimates; nothing in M1 or M2 depends on `stats` beyond carrying it through. `p` and the lie multipliers are not learned. `mu_theta_deg` (part 28) is the club's average direction offset in degrees, positive to the right; a file without it reads as 0, and it is not learned on the course.
 
@@ -138,8 +140,9 @@ App (branch `part/1x-...`): see `app/CLAUDE.md`.
 | 26 | `docs/parts/26-landing-zone.md` | `landingZone.ts`, `AimTarget.tsx`; a circle around the best places to aim |
 | 29 | `docs/parts/29-simulate-shots.md` | `SimDetails.tsx`, `ClubPicker.tsx`, `SimTrail.tsx`; Simulate on the Play screen, one chosen shot at a time |
 | 30 | `docs/parts/30-tee-clears-trees.md` | `mdp.py`, `value_iteration.py`, `online.py`, `shot.ts`; a teed shot is not stopped by trees on the climb |
+| 32 | `docs/parts/32-bunker-model.md` | bunker shots: higher mishit rate, distance cap, roll by landing lie; `mdp.py`, `online.py`, `shot.ts`, `aim.ts` |
 
-Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12, then 1, 2, 3 (part 31). Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
+Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12, then 1, 2, 3 (part 31). Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
 
 Repo: https://github.com/draygada/caddie (private). Python 3.12, Node 20. Handicap 15. Driver is always hit off a tee on the simulator; every other club off the mat.
 
