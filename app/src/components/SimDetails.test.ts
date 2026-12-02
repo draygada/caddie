@@ -57,7 +57,7 @@ describe('puttLine', () => {
 
 describe('penaltyNotice', () => {
   const base = { from: { x: 0, y: 0 }, to: { x: 0, y: 200 }, club: 'driver', lie: 1 as const }
-  const added = 'One penalty stroke added. Your next shot is from the drop.'
+  const added = 'One penalty stroke added. Play again from the same spot.'
 
   it('says out of bounds when the last shot went out, on the map or off it', () => {
     expect(penaltyNotice({ ...base, endLie: 7, penalty: true })).toEqual({ title: 'Out of bounds', message: added })
@@ -65,7 +65,7 @@ describe('penaltyNotice', () => {
   })
 
   it('says in the water for water', () => {
-    expect(penaltyNotice({ ...base, endLie: 6, penalty: true })).toEqual({ title: 'In the water', message: added })
+    expect(penaltyNotice({ ...base, endLie: 6, penalty: true })).toEqual({ title: 'In the water', message: 'One penalty stroke added. Your next shot is from the drop.' })
   })
 
   it('says nothing after a clean shot or before any shot', () => {
