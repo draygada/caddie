@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { toyPlayerDoc } from '../lib/toyFiles'
-import { bagClubs, coveredText, suggestedClub } from './BagScreen'
+import { bagClubs, coveredText, MARK_MIN_M, notMovedText, suggestedClub } from './BagScreen'
 
 const player = {
   ...toyPlayerDoc(),
@@ -27,5 +27,11 @@ describe('bag (part 25)', () => {
   it('says how far the ball went and from where', () => {
     expect(coveredText(137.16, true)).toBe('150 yd from the tee to where you are standing.')
     expect(coveredText(91.44, false)).toBe('100 yd from your last spot to where you are standing.')
+  })
+
+  it('will not record a shot that went nowhere, and says what to do', () => {
+    expect(MARK_MIN_M).toBe(5)
+    expect(notMovedText(true)).toBe('You are still on the tee. Walk to your ball, then mark it.')
+    expect(notMovedText(false)).toBe('You are still at your last spot. Walk to your ball, then mark it.')
   })
 })

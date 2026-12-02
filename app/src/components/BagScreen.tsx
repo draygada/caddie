@@ -25,6 +25,13 @@ export function coveredText(distM: number, fromTee: boolean): string {
   return `${Math.round(toYards(distM))} yd from ${fromTee ? 'the tee' : 'your last spot'} to where you are standing.`
 }
 
+/** Closer than this to where the shot started, there is no shot to record. */
+export const MARK_MIN_M = 5
+
+export function notMovedText(fromTee: boolean): string {
+  return `You are still ${fromTee ? 'on the tee' : 'at your last spot'}. Walk to your ball, then mark it.`
+}
+
 const TILE = 'num flex h-16 min-w-0 items-center justify-center rounded-xl text-body font-semibold transition-colors'
 
 export function BagScreen({ onClose }: { onClose: () => void }) {
@@ -54,8 +61,9 @@ export function BagScreen({ onClose }: { onClose: () => void }) {
 
   if (!ready) return null
   const distM = Math.hypot(ball.x - from.at.x, ball.y - from.at.y)
+  const moved = distM >= MARK_MIN_M
   const confirm = () => {
-    if (!club) return
+    if (!club || !moved) return
     markBall(club, penalty)
     onClose()
   }
@@ -68,7 +76,7 @@ export function BagScreen({ onClose }: { onClose: () => void }) {
             Which club did you hit?
           </h1>
           <p className="num text-body text-ink-2" data-testid="covered">
-            {coveredText(distM, firstShot)}
+            {moved ? coveredText(distM, firstShot) : notMovedText(firstShot)}
           </p>
         </header>
 
@@ -99,7 +107,7 @@ export function BagScreen({ onClose }: { onClose: () => void }) {
           </button>
           <button
             type="button"
-            disabled={!club}
+            disabled={!club || !moved}
             className="flex h-14 flex-1 items-center justify-center rounded-lg bg-rec text-body font-semibold text-rec-ink disabled:opacity-40"
             onClick={confirm}
             data-testid="bag-confirm"
