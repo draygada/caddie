@@ -310,7 +310,8 @@ def test_player_json_matches_contract(synthetic_shots_csv, tmp_path):
     assert doc["handicap"] == 15
     assert doc["club_order"] == CLUB_ORDER and set(doc["clubs"]) == set(CLUB_ORDER)
     for club, cp in doc["clubs"].items():
-        assert set(cp) == CLUB_KEYS, club
+        # The offset (part 28) is written only when it is not 0.
+        assert set(cp) - {"mu_theta_deg"} == CLUB_KEYS, club
         if cp["sampled"]:
             st = cp["stats"]
             assert set(st) == {"n", "carry", "theta", "roll"}
@@ -668,3 +669,79 @@ def test_build_player_needs_at_least_one_sampled_club(tmp_path):
     path.write_text("club,carry_m,total_m,lateral_m,lie,date\npw,100,104,1,mat,2026-12-01\n")
     with pytest.raises(ValueError):
         build_player(path, StubPutting(), handicap=15)
+
+
+# --- part 28: a direction offset for each club ---------------------------------------------
+
+
+def test_offset_in_sigmas_from_miss_rates():
+    from caddie.dispersion import TEE_MISS_25, offset_in_sigmas
+
+    assert offset_in_sigmas(0.25, 0.25) == pytest.approx(0.0, abs=1e-12)
+    # Shot Scope, 25 handicap: driver 19 percent left and 28 right; all tee clubs 19 and 27.
+    assert TEE_MISS_25 == {"driver": (0.19, 0.28), "5h": (0.19, 0.27)}
+    assert offset_in_sigmas(0.19, 0.28) == pytest.approx(0.148, abs=5e-4)
+    assert offset_in_sigmas(0.19, 0.27) == pytest.approx(0.133, abs=5e-4)
+    assert offset_in_sigmas(0.28, 0.19) == pytest.approx(-offset_in_sigmas(0.19, 0.28))
+
+
+def test_update_club_stats_measures_spread_about_the_offset():
+    from caddie.dispersion import prior_for, update_club_stats
+
+    stats = prior_for("9i", 15, 200.0)
+    carry, lateral = 100.0, 100.0 * np.tan(np.radians(4.0))  # a shot 4 degrees right
+    about_zero = update_club_stats(stats, carry, 103.0, lateral)
+    about_four = update_club_stats(stats, carry, 103.0, lateral, mu_theta_deg=4.0)
+    assert about_zero.theta.beta == pytest.approx(stats.theta.beta + 4.0**2 / 2)
+    assert about_four.theta.beta == pytest.approx(stats.theta.beta)
+    assert about_four.carry == about_zero.carry and about_four.roll == about_zero.roll
+
+
+@pytest.fixture(scope="module")
+def offset_shots_csv(tmp_path_factory):
+    """sw pulled 6 degrees left, 9i pushed 3 degrees right, 5 degrees of spread about each."""
+    rng = np.random.default_rng(28)
+    lines = ["club,carry_m,total_m,lateral_m,lie,date"]
+    for club, mu_c, offset in (("9i", 118.0, 3.0), ("sw", 86.0, -6.0)):
+        carry = rng.normal(mu_c, 0.05 * mu_c, 200)
+        theta = rng.normal(offset, 5.0, 200)
+        for c, t in zip(carry, theta, strict=True):
+            lines.append(
+                f"{club},{c:.2f},{c + 2:.2f},{c * np.tan(np.radians(t)):.3f},mat,2026-12-01"
+            )
+    path = tmp_path_factory.mktemp("shots28") / "shots.csv"
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def test_fit_gives_each_club_its_offset(offset_shots_csv, tmp_path):
+    from caddie.dispersion import build_player, offset_in_sigmas, write_player_json
+    from caddie.export import player_from_json
+
+    player = build_player(offset_shots_csv, StubPutting(), handicap=15)
+    nine, sw = player.clubs["9i"], player.clubs["sw"]
+    # Measured: the mean angle, and a spread about it, not about zero.
+    assert nine.mu_theta_deg == pytest.approx(3.0, abs=0.8)
+    assert sw.mu_theta_deg == pytest.approx(-6.0, abs=0.8)
+    assert nine.sigma_theta_deg == pytest.approx(5.0, abs=0.6)
+    assert sw.sigma_theta_deg == pytest.approx(5.0, abs=0.6)
+    # Not measured, hit off the tee: the published offset, in units of the club's own spread.
+    driver, hybrid = player.clubs["driver"], player.clubs["5h"]
+    assert driver.mu_theta_deg == pytest.approx(
+        offset_in_sigmas(0.19, 0.28) * driver.sigma_theta_deg
+    )
+    assert hybrid.mu_theta_deg == pytest.approx(
+        offset_in_sigmas(0.19, 0.27) * hybrid.sigma_theta_deg
+    )
+    assert driver.mu_theta_deg > 0
+    # Not measured, an iron: no offset.
+    assert player.clubs["7i"].mu_theta_deg == 0.0
+    # Partial wedges copy the sand wedge; the field survives the file and reads as 0 without it.
+    assert player.clubs["sw50"].mu_theta_deg == sw.mu_theta_deg
+    out = tmp_path / "player.json"
+    write_player_json(player, out)
+    doc = json.loads(out.read_text())
+    assert doc["clubs"]["sw"]["mu_theta_deg"] == pytest.approx(sw.mu_theta_deg)
+    assert player_from_json(doc).clubs["sw"].mu_theta_deg == pytest.approx(sw.mu_theta_deg)
+    del doc["clubs"]["sw"]["mu_theta_deg"]
+    assert player_from_json(doc).clubs["sw"].mu_theta_deg == 0.0

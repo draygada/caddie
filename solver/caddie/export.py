@@ -126,6 +126,7 @@ def player_from_json(doc: dict) -> Player:
             sigma_r=float(v["sigma_r"]),
             sampled=bool(v["sampled"]),
             stats=_stats_from_json(v.get("stats")),
+            mu_theta_deg=float(v.get("mu_theta_deg", 0.0)),
         )
         for name, v in doc["clubs"].items()
     }

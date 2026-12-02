@@ -308,7 +308,7 @@ def sample_landing(
     x_z = normal(rng)
     roll_z = normal(rng)
     xmix = x_z + MISHIT_MEAN if u < club.p else x_z
-    theta = club.sigma_theta_deg * mult["sigma"] * theta_z
+    theta = club.mu_theta_deg + club.sigma_theta_deg * mult["sigma"] * theta_z
     carry = club.mu_c * mult["carry"] * (1.0 + club.sigma_d * mult["sigma"] * xmix)
     bearing = float(pin_bearing_deg(hole, np.array([x]), np.array([y]))[0])
     a = math.radians(bearing + dir_deg + theta)

@@ -112,7 +112,8 @@ def landing_offsets(
     carry = (
         club.mu_c * lie_mult["carry"] * (1.0 + club.sigma_d * lie_mult["sigma"] * draws.x(club.p))
     )
-    theta_deg = club.sigma_theta_deg * lie_mult["sigma"] * draws.theta
+    # The offset is the golfer's, so the lie does not scale it (part 28).
+    theta_deg = club.mu_theta_deg + club.sigma_theta_deg * lie_mult["sigma"] * draws.theta
     sx, cy = aim_unit(dir_deg + theta_deg)
     roll_m = (club.mu_r + club.sigma_r * draws.roll) * lie_mult["roll"]
     return carry * sx, carry * cy, roll_m

@@ -1,7 +1,8 @@
 """Part 02: per-club shot distributions from simulator data, and player.json.
 
 Model per club, independent components:
-  direction  theta ~ N(0, sigma_theta^2) degrees, positive = golfer's right
+  direction  theta ~ N(mu_theta, sigma_theta^2) degrees, positive = golfer's right
+             (mu_theta, the club's average offset, is part 28)
   carry      c = mu_c (1 + sigma_d X),  X ~ (1 - p) N(0, 1) + p N(-2, 1)
   roll       r = total - carry ~ N(mu_r, sigma_r^2)
 
@@ -96,9 +97,19 @@ def update_ig(s: IG, theta: float) -> IG:
     return IG(alpha=s.alpha + 0.5, beta=s.beta + theta**2 / 2.0)
 
 
-def update_club_stats(stats: ClubStats, carry: float, total: float, lateral: float) -> ClubStats:
-    """Fold one shot in. This exact function is what the on-course stretch goal calls."""
-    theta = float(np.degrees(np.arctan2(lateral, carry)))
+def shot_angle_deg(carry: float | np.ndarray, lateral: float | np.ndarray) -> float | np.ndarray:
+    """Direction of a shot in degrees, positive to the golfer's right."""
+    return np.degrees(np.arctan2(lateral, carry))
+
+
+def update_club_stats(
+    stats: ClubStats, carry: float, total: float, lateral: float, mu_theta_deg: float = 0.0
+) -> ClubStats:
+    """Fold one shot in. This exact function is what the on-course stretch goal calls.
+
+    The direction variance is about the club's offset ``mu_theta_deg`` (part 28), 0 before it.
+    """
+    theta = float(shot_angle_deg(carry, lateral)) - mu_theta_deg
     return ClubStats(
         n=stats.n + 1,
         carry=update_nig(stats.carry, carry),
@@ -209,6 +220,7 @@ class ClubParams:
     sigma_r: float
     sampled: bool
     stats: ClubStats | None  # None for interpolated clubs
+    mu_theta_deg: float = 0.0  # part 28: average direction offset, positive to the right
 
 
 P_BOUNDS: tuple[float, float] = (0.02, 0.25)
@@ -233,12 +245,39 @@ def fit_p(
     return float(res.x)
 
 
+# --- part 28: a direction offset for each club ---------------------------------------
+
+# Shot Scope data for 25 handicap golfers, as published by MyGolfSpy ("Left Versus Right Miss
+# Off The Tee"): share of tee shots missing (left, right). Driver: 19 percent left, 47 fairway,
+# 28 right. All clubs off the tee, used for the hybrid: 19, 46, 27. Irons get no entry: the
+# same source finds no left or right trend by handicap on approach shots.
+TEE_MISS_25: dict[str, tuple[float, float]] = {"driver": (0.19, 0.28), "5h": (0.19, 0.27)}
+
+
+def offset_in_sigmas(left: float, right: float) -> float:
+    """Direction offset, in units of the spread, that gives these miss rates.
+
+    For theta ~ N(mu, sigma) and a fairway of half width w centred on the aim,
+    P(left) = Phi((-w - mu) / sigma) and P(right) = 1 - Phi((w - mu) / sigma). Adding the
+    two quantiles cancels w: mu / sigma = -(z(left) + z(1 - right)) / 2. Positive is right.
+    """
+    return float(-(norm.ppf(left) + norm.ppf(1.0 - right)) / 2.0)
+
+
 def fit_club(club: str, shots: np.ndarray, handicap: int, driver_mu_hint: float) -> ClubParams:
-    """prior_for -> fold every shot through update_club_stats -> posterior means -> fit_p."""
+    """prior_for -> fold every shot through update_club_stats -> posterior means -> fit_p.
+
+    The club's offset is the mean angle of its shots, and the spread is about that (part 28).
+    """
     stats = prior_for(club, handicap, driver_mu_hint)
+    mu_theta = float(np.mean(shot_angle_deg(shots["carry_m"], shots["lateral_m"])))
     for row in shots:
         stats = update_club_stats(
-            stats, float(row["carry_m"]), float(row["total_m"]), float(row["lateral_m"])
+            stats,
+            float(row["carry_m"]),
+            float(row["total_m"]),
+            float(row["lateral_m"]),
+            mu_theta,
         )
     mu_c, sigma_theta, sigma_d, mu_r, sigma_r = params_from_stats(stats)
     p = fit_p(shots["carry_m"], mu_c, sigma_d)
@@ -251,6 +290,7 @@ def fit_club(club: str, shots: np.ndarray, handicap: int, driver_mu_hint: float)
         sigma_r=sigma_r,
         sampled=True,
         stats=stats,
+        mu_theta_deg=mu_theta,
     )
 
 
@@ -312,7 +352,7 @@ def interpolate_clubs(sampled: dict[str, ClubParams]) -> dict[str, ClubParams]:
         raise ValueError(f"sampled clubs missing: {missing}")
     order = sorted(sampled, key=lambda c: sampled[c].mu_c)
     xs = np.array([sampled[c].mu_c for c in order])
-    fields = ("sigma_theta_deg", "sigma_d", "p", "mu_r", "sigma_r")
+    fields = ("sigma_theta_deg", "sigma_d", "p", "mu_r", "sigma_r", "mu_theta_deg")
     table = {f: np.array([getattr(sampled[c], f) for c in order]) for f in fields}
 
     out: dict[str, ClubParams] = {}
@@ -334,6 +374,7 @@ def interpolate_clubs(sampled: dict[str, ClubParams]) -> dict[str, ClubParams]:
                 sigma_r=ref.sigma_r,
                 sampled=False,
                 stats=None,
+                mu_theta_deg=ref.mu_theta_deg,
             )
             continue
         interp = {f: float(np.interp(mu_c, xs, table[f])) for f in fields}
@@ -423,6 +464,12 @@ def build_player(shots_path: Path, putting: PuttingLike, handicap: int) -> Playe
                 sigma_r=sigma_r,
                 sampled=False,
                 stats=None,
+                # The published tee miss rates for the tee clubs; nothing for an iron.
+                mu_theta_deg=(
+                    offset_in_sigmas(*TEE_MISS_25[club]) * sigma_theta
+                    if club in TEE_MISS_25
+                    else 0.0
+                ),
             )
     rough_rows = (
         shots["7i"][shots["7i"]["lie"] == "rough"] if "7i" in shots else shots[next(iter(mat))][:0]
@@ -468,6 +515,9 @@ def player_to_json(player: Player) -> dict:
             "sampled": cp.sampled,
             "stats": _stats_to_json(cp.stats),
         }
+        # Part 28. Left out when zero, so files and fixtures from before it are unchanged.
+        if cp.mu_theta_deg != 0.0:
+            clubs[club]["mu_theta_deg"] = cp.mu_theta_deg
     return {
         "handicap": player.handicap,
         "clubs": clubs,
@@ -633,7 +683,7 @@ def fold_course_shots(
             continue
         stats = cp.stats if cp.stats is not None else stats_from_params(cp)
         for carry, total, lateral in rows:
-            stats = update_club_stats(stats, carry, total, lateral)
+            stats = update_club_stats(stats, carry, total, lateral, cp.mu_theta_deg)
         mu_c, sigma_theta, sigma_d, mu_r, sigma_r = params_from_stats(stats)
         clubs[club] = ClubParams(
             mu_c=mu_c,
@@ -644,6 +694,7 @@ def fold_course_shots(
             sigma_r=sigma_r,
             sampled=cp.sampled,
             stats=stats,
+            mu_theta_deg=cp.mu_theta_deg,  # the offset is not learned on the course
         )
     return Player(
         handicap=player.handicap,

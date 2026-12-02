@@ -194,7 +194,10 @@ def clear_dir_index(
         spread[here] = club.sigma_theta_deg * mult["sigma"]
     reach = np.minimum(low_flight_m(carry), BLOCKED_FRACTION * carry + TREE_STEP_BACK_M)
     r, c = np.divmod(cells, hole.cols)
-    bearing = pin_bearing_deg(hole, (c + 0.5) * hole.cell_m, (r + 0.5) * hole.cell_m)
+    # The mean flight is the aim plus the club's offset (part 28).
+    bearing = (
+        pin_bearing_deg(hole, (c + 0.5) * hole.cell_m, (r + 0.5) * hole.cell_m) + club.mu_theta_deg
+    )
     n_bins = trees.ray.shape[1]
     blocked = np.zeros((cells.size, len(DIRECTIONS_DEG)), dtype=bool)
     for sign in (0.0, -1.0, 1.0):
