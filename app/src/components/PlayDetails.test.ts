@@ -35,7 +35,7 @@ describe('sheet details (part 25)', () => {
 })
 
 describe('landing zone legend (part 26)', () => {
-  it('names the two ends of the ramp without absolute strokes', () => {
-    expect(ZONE_LEGEND).toEqual({ title: 'Landing zone', best: 'Good spot', worst: '1 stroke worse' })
+  it('says what the two lines hold', () => {
+    expect(ZONE_LEGEND).toEqual({ title: 'Landing zone', inner: 'Solid line: half of these shots finish inside', outer: 'Dashed line: nine in ten' })
   })
 })

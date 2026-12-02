@@ -16,3 +16,6 @@ app/dev-dist/
 .idea/
 .vscode/
 *.log
+
+# impeccable critique snapshots
+.impeccable/

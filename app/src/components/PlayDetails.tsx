@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { lieAt } from '../lib/grid'
-import { zoneGradientCss } from '../lib/landingZone'
 import type { FinishKind } from '../lib/rollout'
 import { histogram, type HistogramBin, histogramBins } from '../lib/simulate'
 import { clubDisplayName } from '../lib/tokens'
@@ -17,8 +16,8 @@ import { aimOffsetYd, aimText, lieLine } from './CaddiePanel'
 import { GpsStatusText } from './GpsBadge'
 import { shotLabel } from './ShotLogger'
 
-/** Part 26: the ramp is relative to the typical finish of the shot, so no absolute strokes here. */
-export const ZONE_LEGEND = { title: 'Landing zone', best: 'Good spot', worst: '1 stroke worse' }
+/** Part 26: what the two outlines of the landing zone hold. */
+export const ZONE_LEGEND = { title: 'Landing zone', inner: 'Solid line: half of these shots finish inside', outer: 'Dashed line: nine in ten' }
 
 export const SCORE_RUNS = 1000
 
@@ -184,13 +183,16 @@ function WhyThisShot() {
         </p>
       )}
       {segments.length > 0 && (
-        <div className="flex flex-col gap-1" data-testid="zone-legend">
+        <div className="flex flex-col gap-1.5" data-testid="zone-legend">
           <p className="text-caption text-ink-2">{ZONE_LEGEND.title}</p>
-          <div className="h-3 rounded-full" style={{ background: zoneGradientCss() }} aria-hidden="true" />
-          <div className="flex justify-between text-caption text-ink-2">
-            <span>{ZONE_LEGEND.best}</span>
-            <span>{ZONE_LEGEND.worst}</span>
-          </div>
+          <p className="flex items-center gap-2 text-caption text-ink-2">
+            <span className="h-0 w-6 shrink-0 border-t-[3px] border-ink" aria-hidden="true" />
+            {ZONE_LEGEND.inner}
+          </p>
+          <p className="flex items-center gap-2 text-caption text-ink-2">
+            <span className="h-0 w-6 shrink-0 border-t-2 border-dashed border-ink" aria-hidden="true" />
+            {ZONE_LEGEND.outer}
+          </p>
         </div>
       )}
       <CaddiePick />

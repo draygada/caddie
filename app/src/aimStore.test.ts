@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { TARGET_RESET_M } from './lib/aim'
 import { readToyBundle, toyPlayerDoc } from './lib/toyFiles'
-import { currentOutcome, initialState, recommendedOutcome, useStore } from './store'
+import { currentAim, currentOutcome, initialState, recommendedAim, recommendedOutcome, useStore } from './store'
 
 beforeEach(() => useStore.setState({ ...initialState, bundle: readToyBundle(), player: toyPlayerDoc(), ball: { x: 27.5, y: 2.5 } }))
 afterEach(() => useStore.setState(initialState))
@@ -70,5 +70,18 @@ describe('recommendedOutcome (part 26)', () => {
   it('is null with no ball', () => {
     useStore.setState({ ball: null })
     expect(recommendedOutcome(useStore.getState())).toBeNull()
+  })
+})
+
+describe('recommendedAim (part 26)', () => {
+  it('is the aim in force until the player changes it, then stays the caddie\'s', () => {
+    const before = recommendedAim(useStore.getState())
+    expect(before).not.toBeNull()
+    expect(before).toEqual(currentAim(useStore.getState()))
+    useStore.getState().setTarget({ x: 12.5, y: 22.5 })
+    const s = useStore.getState()
+    expect(recommendedAim(s)).toEqual(before)
+    expect(recommendedAim(s)?.custom).toBe(false)
+    expect(currentAim(s)?.custom).toBe(true)
   })
 })

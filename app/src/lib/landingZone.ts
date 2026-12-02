@@ -1,177 +1,130 @@
 /**
- * The landing zone (part 26): the cells the current club and aim can reach, each with how
- * good it is to finish there and how likely. Built from the finishes the aim already draws.
- * Pure TypeScript.
+ * The landing zone (part 26): where the caddie's recommended shot is likely to finish, as an
+ * ellipse fitted to the simulated finishes and drawn at two scales, one holding half of them
+ * and one holding nine in ten. Pure TypeScript.
  */
-import { rampColour, type RGB, STOPS } from './heatmap'
-import type { HoleBundle, Meta } from './types'
+import type { Feature, FeatureCollection, Polygon } from 'geojson'
 
-/** The ramp spans the typical finish of the shot to this many strokes worse: what a penalty costs. */
-export const ZONE_SPAN_STROKES = 1
-/**
- * Reached where most shots finish. Above the 0.55 of docs/design.md section 5: the zone is a
- * small patch and has to read in sunlight.
- */
-export const ZONE_MAX_OPACITY = 0.7
+import { gridToLonLat } from './geo'
+import type { HoleBundle, Meta, XY } from './types'
+
+/** The usual pair for a spread: the likely result, and nearly all results. */
+export const ZONE_LEVELS = { inner: 0.5, outer: 0.9 }
 
 const LIE_WATER = 6
 const LIE_OB = 7
+const RING_POINTS = 64
 
-export interface ZoneCell {
-  r: number
-  c: number
-  /** 0 is as good as the typical finish or better, 1 is `ZONE_SPAN_STROKES` or more worse. */
-  t: number
-  opacity: number
-  /** Water or out of bounds: part of the zone, but left clear in the picture. */
-  penalty: boolean
+export interface Zone {
+  /** The mean finish, grid metres. */
+  cx: number
+  cy: number
+  /** Direction of the long axis, radians from +x. */
+  theta: number
+  /** Standard deviation along the long and the short axis, metres. */
+  a: number
+  b: number
+  /** Scale of each ellipse, in standard deviations. */
+  inner: number
+  outer: number
+  /** Flat indices of the water and out of bounds cells a shot finished in. */
+  penalty: number[]
 }
 
-/**
- * Red is where to land (the owner's choice, like a weather heat map): a good spot takes the
- * last stop, red, and a stroke worse takes the yellow one, through orange.
- */
-const BEST_STOP = STOPS.length - 1
-const WORST_STOP = 3
-
-export function zoneColour(z: Pick<ZoneCell, 't'>): RGB {
-  return rampColour((BEST_STOP - z.t * (BEST_STOP - WORST_STOP)) / (STOPS.length - 1))
+/** How far `p` is from the centre in the ellipse's own shape, in standard deviations. */
+export function zoneDistance(zone: Zone, p: XY): number {
+  const dx = p.x - zone.cx
+  const dy = p.y - zone.cy
+  const u = dx * Math.cos(zone.theta) + dy * Math.sin(zone.theta)
+  const v = -dx * Math.sin(zone.theta) + dy * Math.cos(zone.theta)
+  return Math.hypot(u / zone.a, v / zone.b)
 }
 
-/** The legend bar: a good spot on the left, a stroke worse on the right. */
-export function zoneGradientCss(): string {
-  const stops = STOPS.slice(WORST_STOP, BEST_STOP + 1).reverse()
-  return `linear-gradient(90deg, ${stops.map((s, k) => `rgb(${s[0]} ${s[1]} ${s[2]}) ${(100 * k) / (stops.length - 1)}%`).join(', ')})`
-}
-
-export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[]): ZoneCell[] {
+export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[]): Zone | null {
   const { rows, cols, cell_m } = b.meta
-  // near[i]: finishes in cell i and its eight neighbours.
-  const near = new Map<number, number>()
-  for (const f of finishes) {
-    const r0 = Math.floor(f.y / cell_m)
-    const c0 = Math.floor(f.x / cell_m)
-    if (r0 < 0 || r0 >= rows || c0 < 0 || c0 >= cols) continue
-    for (let r = Math.max(r0 - 1, 0); r <= Math.min(r0 + 1, rows - 1); r++) {
-      for (let c = Math.max(c0 - 1, 0); c <= Math.min(c0 + 1, cols - 1); c++) {
-        const i = r * cols + c
-        near.set(i, (near.get(i) ?? 0) + 1)
-      }
-    }
-  }
-  if (near.size === 0) return []
-
-  const penalty = (i: number) => b.lie[i] === LIE_WATER || b.lie[i] === LIE_OB || b.lie[i] === 0
-  // A cell with no value that is not a penalty cell is one the ball cannot rest in (trees, part 17).
-  for (const i of [...near.keys()]) if (!penalty(i) && Number.isNaN(b.value[i])) near.delete(i)
-  if (near.size === 0) return []
-  // The yardstick is the typical result of this shot: the median strokes to go over the
-  // finishes. The single best cell would be one lucky spot and would dim everything else.
-  const landed: number[] = []
+  const pts: XY[] = []
+  const penalty = new Set<number>()
   for (const f of finishes) {
     const r = Math.floor(f.y / cell_m)
     const c = Math.floor(f.x / cell_m)
     if (r < 0 || r >= rows || c < 0 || c >= cols) continue
-    const v = b.value[r * cols + c]
-    if (!penalty(r * cols + c) && !Number.isNaN(v)) landed.push(v)
+    pts.push({ x: f.x, y: f.y })
+    const i = r * cols + c
+    if (b.lie[i] === LIE_WATER || b.lie[i] === LIE_OB || b.lie[i] === 0) penalty.add(i)
   }
-  landed.sort((p, q) => p - q)
-  let best = landed.length > 0 ? landed[Math.floor((landed.length - 1) / 2)] : Infinity
-  let most = 0
-  for (const [i, n] of near) {
-    // Every finish was a penalty: fall back to the best cell beside them.
-    if (landed.length === 0 && !penalty(i)) best = Math.min(best, b.value[i])
-    most = Math.max(most, n)
+  const n = pts.length
+  if (n === 0) return null
+
+  let cx = 0
+  let cy = 0
+  for (const p of pts) {
+    cx += p.x / n
+    cy += p.y / n
   }
-  const cells: ZoneCell[] = []
-  for (const [i, n] of near) {
-    const t = penalty(i) ? 1 : Math.min(Math.max((b.value[i] - best) / ZONE_SPAN_STROKES, 0), 1)
-    // Square root: the count falls off fast from the middle, and a linear scale leaves the zone too faint to read.
-    cells.push({ r: Math.floor(i / cols), c: i % cols, t, opacity: ZONE_MAX_OPACITY * Math.sqrt(n / most), penalty: penalty(i) })
+  let sxx = 0
+  let syy = 0
+  let sxy = 0
+  for (const p of pts) {
+    sxx += (p.x - cx) ** 2 / n
+    syy += (p.y - cy) ** 2 / n
+    sxy += ((p.x - cx) * (p.y - cy)) / n
   }
-  return cells.sort((p, q) => p.r - q.r || p.c - q.c)
+  // Principal axes of the covariance: the long one first.
+  const theta = sxy === 0 && sxx >= syy ? 0 : 0.5 * Math.atan2(2 * sxy, sxx - syy)
+  const mid = (sxx + syy) / 2
+  const half = Math.hypot((sxx - syy) / 2, sxy)
+  // Half a cell of spread at least, so the shape never collapses to a line or a point.
+  const floor = cell_m / 2
+  const zone: Zone = {
+    cx,
+    cy,
+    theta,
+    a: Math.max(Math.sqrt(mid + half), floor),
+    b: Math.max(Math.sqrt(Math.max(mid - half, 0)), floor),
+    inner: 1,
+    outer: 1,
+    penalty: [...penalty].sort((p, q) => p - q),
+  }
+  // Scale each ellipse to what the shots actually did, not to what a bell curve would predict.
+  const d = pts.map((p) => zoneDistance(zone, p)).sort((p, q) => p - q)
+  const scale = (share: number) => Math.max(d[Math.max(Math.ceil(share * n) - 1, 0)], 1)
+  zone.inner = scale(ZONE_LEVELS.inner)
+  zone.outer = Math.max(scale(ZONE_LEVELS.outer), zone.inner)
+  return zone
 }
 
-/** Pixels per grid cell in the zone picture. */
-export const ZONE_PX_PER_CELL = 4
-/** Standard deviation of the Gaussian each cell is spread with, in cells. */
-export const ZONE_BLUR_CELLS = 1
-/** The spread is cut off here, and the picture has this much margin around the cells. */
-const REACH_CELLS = 3
+export type ZoneKind = 'inner' | 'outer' | 'penalty'
 
-export interface ZoneRaster {
-  width: number
-  height: number
-  /** RGBA, straight alpha, row 0 at the far (high y) edge. */
-  data: Uint8ClampedArray
-  /** The box the picture covers, in grid metres. */
-  x0: number
-  y0: number
-  x1: number
-  y1: number
-}
-
-/**
- * The zone as a smooth picture: each cell's colour and opacity spread with a Gaussian, so the
- * patch has no squares and fades out at its edge. Colours are mixed weighted by opacity.
- */
-export function zoneRaster(meta: Meta, all: ZoneCell[]): ZoneRaster | null {
-  // The glow stops at the trouble: the terrain outlines already mark water and out of bounds.
-  const cells = all.filter((z) => !z.penalty)
-  if (cells.length === 0) return null
-  const k = ZONE_PX_PER_CELL
-  const m = meta.cell_m
-  let c0 = Infinity
-  let c1 = -Infinity
-  let r0 = Infinity
-  let r1 = -Infinity
-  for (const z of cells) {
-    c0 = Math.min(c0, z.c)
-    c1 = Math.max(c1, z.c)
-    r0 = Math.min(r0, z.r)
-    r1 = Math.max(r1, z.r)
+/** The two ellipses as polygons, and a square for every penalty cell. */
+export function zoneFeatures(meta: Meta, zone: Zone | null): FeatureCollection<Polygon, { kind: ZoneKind }> {
+  const features: Feature<Polygon, { kind: ZoneKind }>[] = []
+  if (!zone) return { type: 'FeatureCollection', features }
+  const at = (x: number, y: number) => {
+    const { lon, lat } = gridToLonLat(meta, { x, y })
+    return [lon, lat]
   }
-  c0 -= REACH_CELLS
-  r0 -= REACH_CELLS
-  c1 += REACH_CELLS
-  r1 += REACH_CELLS
-  const width = (c1 - c0 + 1) * k
-  const height = (r1 - r0 + 1) * k
-  const alpha = new Float32Array(width * height)
-  const rgb = new Float32Array(width * height * 3)
-  const reachPx = REACH_CELLS * k
-  const twoVar = 2 * (ZONE_BLUR_CELLS * k) ** 2
-  for (const z of cells) {
-    const [red, green, blue] = zoneColour(z)
-    // The cell centre in picture pixels; y runs down the picture, so rows are mirrored.
-    const cx = (z.c - c0 + 0.5) * k
-    const cy = (r1 - z.r + 0.5) * k
-    for (let y = Math.max(0, Math.floor(cy - reachPx)); y <= Math.min(height - 1, Math.ceil(cy + reachPx)); y++) {
-      for (let x = Math.max(0, Math.floor(cx - reachPx)); x <= Math.min(width - 1, Math.ceil(cx + reachPx)); x++) {
-        const d2 = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2
-        if (d2 > reachPx * reachPx) continue
-        const w = Math.exp(-d2 / twoVar) * z.opacity
-        const i = y * width + x
-        alpha[i] += w
-        rgb[i * 3] += w * red
-        rgb[i * 3 + 1] += w * green
-        rgb[i * 3 + 2] += w * blue
-      }
+  const cos = Math.cos(zone.theta)
+  const sin = Math.sin(zone.theta)
+  for (const kind of ['outer', 'inner'] as const) {
+    const ring: number[][] = []
+    for (let k = 0; k < RING_POINTS; k++) {
+      const t = (2 * Math.PI * k) / RING_POINTS
+      const u = zone[kind] * zone.a * Math.cos(t)
+      const v = zone[kind] * zone.b * Math.sin(t)
+      ring.push(at(zone.cx + u * cos - v * sin, zone.cy + u * sin + v * cos))
     }
+    ring.push(ring[0])
+    features.push({ type: 'Feature', properties: { kind }, geometry: { type: 'Polygon', coordinates: [ring] } })
   }
-  // Spreading lowers the peak, so scale it back: the strongest pixel is as opaque as the strongest cell.
-  let peak = 0
-  for (const a of alpha) peak = Math.max(peak, a)
-  let strongest = 0
-  for (const z of cells) strongest = Math.max(strongest, z.opacity)
-  const full = strongest > 0 ? peak / strongest : 1
-  const data = new Uint8ClampedArray(width * height * 4)
-  for (let i = 0; i < width * height; i++) {
-    if (alpha[i] === 0) continue
-    data[i * 4] = Math.round(rgb[i * 3] / alpha[i])
-    data[i * 4 + 1] = Math.round(rgb[i * 3 + 1] / alpha[i])
-    data[i * 4 + 2] = Math.round(rgb[i * 3 + 2] / alpha[i])
-    data[i * 4 + 3] = Math.round(255 * Math.min(1, alpha[i] / full))
+  const m = meta.cell_m
+  for (const i of zone.penalty) {
+    const x = (i % meta.cols) * m
+    const y = Math.floor(i / meta.cols) * m
+    features.push({
+      type: 'Feature',
+      properties: { kind: 'penalty' },
+      geometry: { type: 'Polygon', coordinates: [[at(x, y), at(x + m, y), at(x + m, y + m), at(x, y + m), at(x, y)]] },
+    })
   }
-  return { width, height, data, x0: c0 * m, y0: r0 * m, x1: (c1 + 1) * m, y1: (r1 + 1) * m }
+  return { type: 'FeatureCollection', features }
 }

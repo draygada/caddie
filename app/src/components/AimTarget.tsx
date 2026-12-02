@@ -2,27 +2,39 @@
  * The aim on the map (part 22): a ring the player can drag or place with a tap, a line from
  * the ball to it and on to the pin with both distances, and a dot for where each of 200
  * shots with the current club finishes. Replaces the fixed aim arrow and its labels.
- * Part 26 adds the landing zone: the same finishes as a small heat map.
+ * Part 26 adds the landing zone: two outlines around where the caddie's shot finishes.
  */
-import { type GeoJSONSource, type ImageSource, type Map as MLMap, Marker } from 'maplibre-gl'
+import { type GeoJSONSource, type Map as MLMap, Marker } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 
 import type { Aim } from '../lib/aim'
 import { gridToLonLat, lonLatToGrid } from '../lib/geo'
-import { landingZone, type ZoneRaster, zoneRaster } from '../lib/landingZone'
+import { landingZone, zoneFeatures } from '../lib/landingZone'
 import { whenStyleReady } from '../lib/mapReady'
 import type { ActionOutcome } from '../lib/rollout'
 import { clubDisplayName, token } from '../lib/tokens'
 import type { Meta, XY } from '../lib/types'
-import { currentAim, currentOutcome, recommendedOutcome, useStore } from '../store'
+import { currentAim, currentOutcome, recommendedAim, recommendedOutcome, useStore } from '../store'
 import { insideGrid } from './BallMarker'
 import { toYards } from './CaddiePanel'
 
 const SOURCE = 'aim-target'
 const ZONE = 'landing-zone'
 
-export function targetLabel(aim: Aim): string {
-  return `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.toTargetM))} yd`
+/**
+ * "Driver · 252 yd · fairway 50%". The share (part 26) is of the 200 shots drawn for this aim:
+ * the fairway, or the green when at least as many finish there.
+ */
+export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string {
+  const base = `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.toTargetM))} yd`
+  if (!share) return base
+  const onGreen = share.green >= share.fairway
+  return `${base} · ${onGreen ? 'green' : 'fairway'} ${Math.round(100 * (onGreen ? share.green : share.fairway))}%`
+}
+
+/** The label on the caddie's aim point once the player has moved away from it. */
+export function caddieLabel(aim: Aim): string {
+  return `Caddie · ${clubDisplayName(aim.club)}`
 }
 
 export function restLabel(aim: Aim): string {
@@ -51,22 +63,15 @@ export function aimFeatures(meta: Meta, ball: XY, aim: Aim | null, finishes: Act
   return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.target, pin), line('aim', ball, aim.target)] }
 }
 
-/** The zone picture as a PNG data URL. Browser only. */
-function rasterUrl(z: ZoneRaster): string {
-  const canvas = document.createElement('canvas')
-  canvas.width = z.width
-  canvas.height = z.height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return ''
-  const img = ctx.createImageData(z.width, z.height)
-  img.data.set(z.data)
-  ctx.putImageData(img, 0, 0)
-  return canvas.toDataURL('image/png')
-}
-
-/** Top left, top right, bottom right, bottom left: the order a MapLibre image source wants. */
-function rasterCorners(meta: Meta, z: ZoneRaster): [[number, number], [number, number], [number, number], [number, number]] {
-  return [lonLat(meta, { x: z.x0, y: z.y1 }), lonLat(meta, { x: z.x1, y: z.y1 }), lonLat(meta, { x: z.x1, y: z.y0 }), lonLat(meta, { x: z.x0, y: z.y0 })]
+/** A small dot on the caddie's aim point with its label under it. */
+function caddieElement(): HTMLElement {
+  const el = document.createElement('div')
+  el.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none'
+  const dot = document.createElement('div')
+  dot.style.cssText = `width:10px;height:10px;border-radius:50%;background:${token('--color-surface-2')};box-shadow:0 0 0 1.5px rgba(17,23,20,0.75)`
+  el.appendChild(dot)
+  el.appendChild(pill())
+  return el
 }
 
 function ringElement(): HTMLElement {
@@ -93,10 +98,12 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   const aim = useStore(currentAim)
   const outcome = useStore(currentOutcome)
   const recOutcome = useStore(recommendedOutcome)
+  const recAim = useStore(recommendedAim)
   const setTarget = useStore((s) => s.setTarget)
   const ringRef = useRef<Marker | null>(null)
   const targetPillRef = useRef<Marker | null>(null)
   const restPillRef = useRef<Marker | null>(null)
+  const caddieRef = useRef<Marker | null>(null)
   const metaRef = useRef<Meta | null>(null)
   metaRef.current = bundle?.meta ?? null
 
@@ -142,31 +149,61 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
     })
   }, [map, bundle, ball, aim, outcome])
 
-  // Part 26: the landing zone, a patch of grid cells under the lines and the dots. It is the
-  // caddie's recommendation, so it does not follow the ring.
+  // Part 26: the landing zone, two outlines around where the caddie's shot finishes. It is the
+  // recommendation, so it does not follow the ring.
   useEffect(() => {
     if (!bundle) return
-    const meta = bundle.meta
-    const raster = zone && ball && recOutcome ? zoneRaster(meta, landingZone(bundle, recOutcome.finishes)) : null
+    const found = zone && ball && recOutcome ? landingZone(bundle, recOutcome.finishes) : null
+    const data = zoneFeatures(bundle.meta, found)
     return whenStyleReady(map, () => {
-      if (!raster) {
-        if (map.getLayer(ZONE)) map.setLayoutProperty(ZONE, 'visibility', 'none')
-        return
-      }
-      const image = { url: rasterUrl(raster), coordinates: rasterCorners(meta, raster) }
-      const source = map.getSource(ZONE) as ImageSource | undefined
+      const source = map.getSource(ZONE) as GeoJSONSource | undefined
       if (source) {
-        source.updateImage(image)
-        map.setLayoutProperty(ZONE, 'visibility', 'visible')
+        source.setData(data)
         return
       }
-      map.addSource(ZONE, { type: 'image', ...image })
-      map.addLayer(
-        { id: ZONE, type: 'raster', source: ZONE, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } },
-        map.getLayer(`${SOURCE}-dots`) ? `${SOURCE}-dots` : undefined,
-      )
+      const under = () => (map.getLayer(`${SOURCE}-dots`) ? `${SOURCE}-dots` : undefined)
+      const only = (kind: string) => ['==', ['get', 'kind'], kind] as ['==', ['get', string], string]
+      const dark = 'rgba(17,23,20,0.7)'
+      map.addSource(ZONE, { type: 'geojson', data })
+      const fill = (kind: string, colour: string, opacity: number) =>
+        map.addLayer({ id: `${ZONE}-${kind}`, type: 'fill', source: ZONE, filter: only(kind), paint: { 'fill-color': colour, 'fill-opacity': opacity } }, under())
+      fill('outer', '#ffffff', 0.12)
+      fill('inner', '#ffffff', 0.16)
+      fill('penalty', token('--color-bad'), 0.5)
+      const line = (id: string, kind: string, colour: string, width: number, dash?: number[]) =>
+        map.addLayer(
+          {
+            id: `${ZONE}-${id}`,
+            type: 'line',
+            source: ZONE,
+            filter: only(kind),
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': colour, 'line-width': width, ...(dash ? { 'line-dasharray': dash } : {}) },
+          },
+          under(),
+        )
+      // A dark casing under each white line, so it holds on pale and on dark ground.
+      line('outer-casing', 'outer', dark, 3.5)
+      line('outer-line', 'outer', '#ffffff', 1.5, [2, 2.5])
+      line('inner-casing', 'inner', dark, 5)
+      line('inner-line', 'inner', '#ffffff', 2.5)
     })
   }, [map, bundle, ball, recOutcome, zone])
+
+  // Part 26: once the player has moved off the caddie's aim, mark where it was.
+  useEffect(() => {
+    const show = zone && bundle && ball && aim?.custom && recAim
+    if (!show) {
+      caddieRef.current?.remove()
+      caddieRef.current = null
+      return
+    }
+    const at = lonLat(bundle.meta, recAim.target)
+    caddieRef.current ??= new Marker({ element: caddieElement(), anchor: 'top', offset: [0, -5] }).setLngLat(at).addTo(map)
+    caddieRef.current.setLngLat(at)
+    const label = caddieRef.current.getElement().querySelector('.map-pill')
+    if (label) label.textContent = caddieLabel(recAim)
+  }, [map, bundle, ball, aim, recAim, zone])
 
   // Part 25: the finish dots can be hidden; the lines and the ring always show.
   useEffect(
@@ -212,13 +249,13 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
     restPillRef.current?.setLngLat(lonLat(meta, mid))
     const t = targetPillRef.current?.getElement()
     const r = restPillRef.current?.getElement()
-    if (t) t.textContent = targetLabel(aim)
+    if (t) t.textContent = targetLabel(aim, outcome?.share)
     if (r) r.textContent = restLabel(aim)
-  }, [map, bundle, ball, aim, setTarget])
+  }, [map, bundle, ball, aim, outcome, setTarget])
 
   useEffect(
     () => () => {
-      for (const ref of [ringRef, targetPillRef, restPillRef]) {
+      for (const ref of [ringRef, targetPillRef, restPillRef, caddieRef]) {
         ref.current?.remove()
         ref.current = null
       }

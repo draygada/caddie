@@ -1,139 +1,87 @@
 import { describe, expect, it } from 'vitest'
 
-import { rampColour, STOPS } from './heatmap'
-import {
-  landingZone,
-  ZONE_BLUR_CELLS,
-  ZONE_MAX_OPACITY,
-  ZONE_PX_PER_CELL,
-  ZONE_SPAN_STROKES,
-  type ZoneCell,
-  type ZoneRaster,
-  zoneRaster,
-} from './landingZone'
+import { lonLatToGrid } from './geo'
+import { landingZone, ZONE_LEVELS, zoneDistance, zoneFeatures } from './landingZone'
 import { readToyBundle } from './toyFiles'
 
 const b = readToyBundle()
-const at = (cells: ZoneCell[], r: number, c: number) => cells.find((z) => z.r === r && z.c === c)
+const COLS = 10
+const cell = (r: number, c: number) => r * COLS + c
+/** `n` finishes in the middle of cell (r, c). */
+const at = (r: number, c: number, n: number) => Array.from({ length: n }, () => ({ x: c * 5 + 2.5, y: r * 5 + 2.5 }))
 
-describe('rampColour', () => {
-  it('runs from the first stop to the last and clamps', () => {
-    expect(rampColour(0)).toEqual(STOPS[0])
-    expect(rampColour(1)).toEqual(STOPS[STOPS.length - 1])
-    expect(rampColour(-3)).toEqual(STOPS[0])
-    expect(rampColour(9)).toEqual(STOPS[STOPS.length - 1])
-    expect(rampColour(0.2)).toEqual(STOPS[1])
-  })
-})
+// Twenty shots strung along the hole (+y), a little side to side, and one stray far right.
+const shots = [
+  ...Array.from({ length: 19 }, (_, k) => ({ x: 22 + (k % 3) * 2, y: 8 + k * 1.5 })),
+  { x: 41, y: 20 },
+]
 
 describe('landingZone', () => {
-  it('is the finish cell and its neighbours inside the grid, and nothing else', () => {
-    const cells = landingZone(b, [{ x: 2.5, y: 2.5 }])
-    expect(cells.map((z) => [z.r, z.c]).sort()).toEqual([[0, 0], [0, 1], [1, 0], [1, 1]])
-    const mid = landingZone(b, [{ x: 22.5, y: 12.5 }])
-    expect(mid).toHaveLength(9)
+  it('no finishes, or only finishes off the grid, is no zone', () => {
+    expect(landingZone(b, [])).toBeNull()
+    expect(landingZone(b, [{ x: -40, y: 900 }])).toBeNull()
   })
 
-  it('no finishes, or only finishes off the grid, give no cells', () => {
-    expect(landingZone(b, [])).toEqual([])
-    expect(landingZone(b, [{ x: -40, y: 900 }])).toEqual([])
+  it('the levels are half and nine in ten', () => {
+    expect(ZONE_LEVELS).toEqual({ inner: 0.5, outer: 0.9 })
   })
 
-  it('colours by strokes to go against the typical finish: as good or better 0, a stroke or more worse 1', () => {
-    expect(ZONE_SPAN_STROKES).toBe(1)
-    // Row 4, column 8 of the toy hole is its best fairway cell near the out of bounds column.
-    const cells = landingZone(b, [{ x: 42.5, y: 22.5 }])
-    expect(at(cells, 4, 8)?.t).toBe(0)
-    const worse = b.value[3 * 10 + 8] - b.value[4 * 10 + 8]
-    expect(at(cells, 3, 8)?.t).toBeCloseTo(worse, 6)
-    // On the green edge: green cells are far better than the fairway behind them.
-    const green = landingZone(b, [{ x: 27.5, y: 42.5 }])
-    expect(at(green, 8, 5)?.t).toBe(0)
-    expect(at(green, 7, 5)?.t).toBe(1)
+  it('half of the finishes are inside the inner ellipse and nine in ten inside the outer', () => {
+    const zone = landingZone(b, shots)
+    if (!zone) throw new Error('no zone')
+    const inside = (scale: number) => shots.filter((p) => zoneDistance(zone, p) <= scale + 1e-9).length
+    expect(inside(zone.inner)).toBe(10)
+    expect(inside(zone.outer)).toBe(18)
+    expect(zone.outer).toBeGreaterThan(zone.inner)
+    // The stray is one of the two left outside.
+    expect(zoneDistance(zone, shots[19])).toBeGreaterThan(zone.outer)
   })
 
-  it('the typical finish is the median strokes to go over the finishes, so one lucky spot does not dim the rest', () => {
-    // Values 2.50, 2.79 and 3.11: the median is the middle one.
-    const cells = landingZone(b, [{ x: 42.5, y: 22.5 }, { x: 42.5, y: 17.5 }, { x: 37.5, y: 27.5 }])
-    expect(at(cells, 4, 8)?.t).toBe(0)
-    expect(at(cells, 3, 8)?.t).toBe(0)
-    expect(at(cells, 5, 7)?.t).toBeCloseTo(b.value[5 * 10 + 7] - b.value[3 * 10 + 8], 6)
+  it('is centred on the mean finish and long where the shots spread long', () => {
+    const zone = landingZone(b, shots)
+    if (!zone) throw new Error('no zone')
+    expect(zone.cx).toBeCloseTo(shots.reduce((s, p) => s + p.x, 0) / 20, 9)
+    expect(zone.cy).toBeCloseTo(shots.reduce((s, p) => s + p.y, 0) / 20, 9)
+    expect(zone.a).toBeGreaterThan(zone.b)
+    // The long axis runs up the hole, give or take: more along y than along x.
+    expect(Math.abs(Math.sin(zone.theta))).toBeGreaterThan(Math.abs(Math.cos(zone.theta)))
   })
 
-  it('out of bounds and water cells are marked as penalty cells', () => {
-    const ob = landingZone(b, [{ x: 42.5, y: 22.5 }])
-    expect(at(ob, 4, 9)?.penalty).toBe(true)
-    expect(at(ob, 4, 8)?.penalty).toBe(false)
-    const water = landingZone(b, [{ x: 7.5, y: 32.5 }])
-    expect(at(water, 7, 1)?.penalty).toBe(true)
+  it('a single finish still has a shape: half a cell of spread each way', () => {
+    const zone = landingZone(b, at(2, 2, 1))
+    if (!zone) throw new Error('no zone')
+    expect(zone.a).toBeCloseTo(2.5, 9)
+    expect(zone.b).toBeCloseTo(2.5, 9)
+    expect(zoneDistance(zone, { x: 15, y: 12.5 })).toBeCloseTo(1, 9)
   })
 
-  it('leaves out a cell the ball cannot rest in (no value, not a penalty cell)', () => {
-    const trees = { ...b, value: Float32Array.from(b.value) }
-    trees.value[1 * 10 + 1] = NaN
-    const cells = landingZone(trees, [{ x: 2.5, y: 2.5 }])
-    expect(cells.map((z) => [z.r, z.c]).sort()).toEqual([[0, 0], [0, 1], [1, 0]])
-  })
-
-  it('is most opaque where most shots finish nearby, and fainter elsewhere', () => {
-    const near = { x: 2.5, y: 2.5 }
-    const cells = landingZone(b, [near, near, near, { x: 32.5, y: 2.5 }])
-    expect(ZONE_MAX_OPACITY).toBe(0.7)
-    expect(at(cells, 0, 0)?.opacity).toBeCloseTo(0.7, 9)
-    expect(at(cells, 0, 6)?.opacity).toBeCloseTo(0.7 / Math.sqrt(3), 9)
-    expect(Math.max(...cells.map((z) => z.opacity))).toBeCloseTo(0.7, 9)
+  it('lists the water and out of bounds cells a shot finished in', () => {
+    // Column 9 of the toy hole is out of bounds.
+    const zone = landingZone(b, [...at(4, 9, 2), ...at(4, 8, 4)])
+    expect(zone?.penalty).toEqual([cell(4, 9)])
+    expect(landingZone(b, at(2, 2, 4))?.penalty).toEqual([])
   })
 })
 
-describe('zoneRaster', () => {
-  const lone: ZoneCell = { r: 1, c: 2, t: 0, opacity: 0.4, penalty: false }
-  const px = (z: ZoneRaster, x: number, y: number) => Array.from(z.data.slice((y * z.width + x) * 4, (y * z.width + x) * 4 + 4))
+describe('zoneFeatures', () => {
+  const zone = landingZone(b, [...shots, ...at(4, 9, 1)])
+  if (!zone) throw new Error('no zone')
+  const fc = zoneFeatures(b.meta, zone)
+  const kinds = (kind: string) => fc.features.filter((f) => f.properties.kind === kind)
 
-  it('no cells is no picture', () => {
-    expect(zoneRaster(b.meta, [])).toBeNull()
+  it('is one closed ring per ellipse, every point at that ellipse\'s scale', () => {
+    for (const kind of ['inner', 'outer'] as const) {
+      const [f] = kinds(kind)
+      expect(kinds(kind)).toHaveLength(1)
+      const ring = f.geometry.coordinates[0]
+      expect(ring.length).toBeGreaterThanOrEqual(49)
+      expect(ring[0]).toEqual(ring[ring.length - 1])
+      for (const [lon, lat] of ring) expect(zoneDistance(zone, lonLatToGrid(b.meta, lon, lat))).toBeCloseTo(zone[kind], 3)
+    }
   })
 
-  it('covers the cells plus a three cell margin, at four pixels a cell', () => {
-    expect(ZONE_PX_PER_CELL).toBe(4)
-    expect(ZONE_BLUR_CELLS).toBe(1)
-    const z = zoneRaster(b.meta, [lone])
-    if (!z) throw new Error('no raster')
-    expect([z.width, z.height]).toEqual([28, 28])
-    expect([z.x0, z.y0, z.x1, z.y1]).toEqual([-5, -10, 30, 25])
-    expect(z.data).toHaveLength(28 * 28 * 4)
-  })
-
-  it('a lone cell is its own colour, most opaque at its centre and clear at the edge of the picture', () => {
-    const z = zoneRaster(b.meta, [lone])
-    if (!z) throw new Error('no raster')
-    const centre = px(z, 14, 14)
-    // Red is where to land.
-    expect(centre.slice(0, 3)).toEqual([179, 38, 30])
-    // The strongest pixel is as opaque as the strongest cell, so smoothing does not wash the zone out.
-    expect(Math.max(...Array.from(z.data).filter((_, i) => i % 4 === 3))).toBe(Math.round(255 * 0.4))
-    expect(centre[3]).toBeGreaterThan(px(z, 18, 14)[3])
-    expect(px(z, 18, 14)[3]).toBeGreaterThan(px(z, 23, 14)[3])
-    expect(px(z, 0, 0)[3]).toBe(0)
-    // Row 0 is the far edge: the cell (row 1) sits below the middle of nothing, mirrored in y.
-    expect(px(z, 14, 13)[3]).toBe(centre[3])
-  })
-
-  it('leaves water and out of bounds cells clear', () => {
-    expect(zoneRaster(b.meta, [{ r: 1, c: 2, t: 1, opacity: 0.4, penalty: true }])).toBeNull()
-    const z = zoneRaster(b.meta, [lone, { r: 1, c: 9, t: 1, opacity: 0.4, penalty: true }])
-    if (!z) throw new Error('no raster')
-    // The picture is sized to the cells that are drawn.
-    expect(z.width).toBe(28)
-  })
-
-  it('blends between a red cell and a yellow one beside it', () => {
-    const z = zoneRaster(b.meta, [lone, { r: 1, c: 3, t: 1, opacity: 0.4, penalty: false }])
-    if (!z) throw new Error('no raster')
-    // Green channel: 38 in the red stop, 212 in the yellow one.
-    const green = px(z, 15, 14)[1]
-    expect(green).toBeGreaterThan(38)
-    expect(green).toBeLessThan(212)
-    expect(px(z, 10, 14)[1]).toBeLessThan(px(z, 21, 14)[1])
-    expect(px(z, 26, 14).slice(0, 3)).toEqual([232, 212, 90])
+  it('is one square per penalty cell', () => {
+    expect(kinds('penalty')).toHaveLength(1)
+    expect(kinds('penalty')[0].geometry.coordinates[0]).toHaveLength(5)
   })
 })
