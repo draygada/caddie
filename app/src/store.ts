@@ -442,6 +442,34 @@ export function currentOutcome(s: AimInputs): ActionOutcome | null {
   return outcome
 }
 
+let recMemo: { key: unknown[]; outcome: ActionOutcome | null } | null = null
+
+/**
+ * Part 26: what is likely for the caddie's own club and aim, whatever the player has done with
+ * the target. The landing zone is drawn from this, so it stays put while the ring explores.
+ */
+export function recommendedOutcome(s: AimInputs): ActionOutcome | null {
+  // With the aim untouched this is the outcome in force: reuse its 200 shots.
+  const key = [s.bundle, s.player, s.ball, s.lieOverride, s.recommendation, s.mode]
+  if (s.target === null && s.aimClub === null) {
+    recMemo = { key, outcome: currentOutcome(s) }
+    return recMemo.outcome
+  }
+  if (recMemo && sameKey(recMemo.key, key)) return recMemo.outcome
+  const own = { ...s, target: null, aimClub: null }
+  const { bundle, player, ball, recommendation } = s
+  let outcome: ActionOutcome | null = null
+  if (bundle && player && ball && recommendation && recommendation.club in player.clubs) {
+    const lie = s.lieOverride ?? lieAt(bundle, ball)
+    if ((lie >= 1 && lie <= 4) || lie === 8) {
+      const aim = resolveAim(bundle, player, ball, lie, recommendation, own.target, own.aimClub)
+      outcome = actionOutcome(bundle, player, ball, lie, aim.club, aim.dir_deg, s.mode, OUTCOME_DRAWS, 1)
+    }
+  }
+  recMemo = { key, outcome }
+  return outcome
+}
+
 // --- part 15: learning from the log ------------------------------------------------------------
 
 /** Every learnable shot in the log, all rounds, oldest round first. Needs a bundle and a player. */

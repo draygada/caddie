@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { TARGET_RESET_M } from './lib/aim'
 import { readToyBundle, toyPlayerDoc } from './lib/toyFiles'
-import { initialState, useStore } from './store'
+import { currentOutcome, initialState, recommendedOutcome, useStore } from './store'
 
 beforeEach(() => useStore.setState({ ...initialState, bundle: readToyBundle(), player: toyPlayerDoc(), ball: { x: 27.5, y: 2.5 } }))
 afterEach(() => useStore.setState(initialState))
@@ -48,5 +48,27 @@ describe('target and aimClub (part 22)', () => {
     useStore.getState().setTarget({ x: 20, y: 30 })
     useStore.setState({ bundle: readToyBundle() })
     expect(useStore.getState().target).toBeNull()
+  })
+})
+
+describe('recommendedOutcome (part 26)', () => {
+  it('is the outcome in force until the player changes the aim', () => {
+    const s = useStore.getState()
+    expect(recommendedOutcome(s)).not.toBeNull()
+    expect(recommendedOutcome(s)).toEqual(currentOutcome(s))
+  })
+
+  it('stays put when the target moves or another club is picked', () => {
+    const before = recommendedOutcome(useStore.getState())
+    useStore.getState().setTarget({ x: 12.5, y: 22.5 })
+    useStore.getState().setAimClub('test7i')
+    const s = useStore.getState()
+    expect(recommendedOutcome(s)).toBe(before)
+    expect(currentOutcome(s)?.finishes).not.toEqual(before?.finishes)
+  })
+
+  it('is null with no ball', () => {
+    useStore.setState({ ball: null })
+    expect(recommendedOutcome(useStore.getState())).toBeNull()
   })
 })

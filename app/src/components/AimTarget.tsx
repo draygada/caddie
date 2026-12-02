@@ -14,7 +14,7 @@ import { whenStyleReady } from '../lib/mapReady'
 import type { ActionOutcome } from '../lib/rollout'
 import { clubDisplayName, token } from '../lib/tokens'
 import type { Meta, XY } from '../lib/types'
-import { currentAim, currentOutcome, useStore } from '../store'
+import { currentAim, currentOutcome, recommendedOutcome, useStore } from '../store'
 import { insideGrid } from './BallMarker'
 import { toYards } from './CaddiePanel'
 
@@ -74,6 +74,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   const ball = useStore((s) => s.ball)
   const aim = useStore(currentAim)
   const outcome = useStore(currentOutcome)
+  const recOutcome = useStore(recommendedOutcome)
   const setTarget = useStore((s) => s.setTarget)
   const ringRef = useRef<Marker | null>(null)
   const targetPillRef = useRef<Marker | null>(null)
@@ -123,10 +124,11 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
     })
   }, [map, bundle, ball, aim, outcome])
 
-  // Part 26: the landing zone, a patch of grid cells under the lines and the dots.
+  // Part 26: the landing zone, a patch of grid cells under the lines and the dots. It is the
+  // caddie's recommendation, so it does not follow the ring.
   useEffect(() => {
     if (!bundle) return
-    const cells = zone && ball && aim && outcome ? landingZone(bundle, outcome.finishes) : []
+    const cells = zone && ball && recOutcome ? landingZone(bundle, recOutcome.finishes) : []
     const data = zoneFeatures(bundle.meta, cells)
     return whenStyleReady(map, () => {
       const source = map.getSource(ZONE) as GeoJSONSource | undefined
@@ -145,7 +147,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
         map.getLayer(`${SOURCE}-dots`) ? `${SOURCE}-dots` : undefined,
       )
     })
-  }, [map, bundle, ball, aim, outcome, zone])
+  }, [map, bundle, ball, recOutcome, zone])
 
   // Part 25: the finish dots can be hidden; the lines and the ring always show.
   useEffect(

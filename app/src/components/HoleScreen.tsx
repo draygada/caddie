@@ -29,14 +29,16 @@ export interface PanelParts {
   playItOut: boolean
   /** The GPS watch, the accuracy circle and the status line. */
   gps: boolean
-  /** Part 26: the landing zone and its map button; without it the finish dots show. */
+  /** Part 25: a map button shows or hides the shot spread, which starts hidden. */
+  spreadToggle: boolean
+  /** Part 26: the landing zone, the caddie's recommendation as a small heat map. */
   landingZone: boolean
 }
 
 export function panelParts(screen: HoleMode): PanelParts {
   return screen === 'play'
-    ? { logger: true, learn: true, playItOut: false, gps: true, landingZone: true }
-    : { logger: false, learn: false, playItOut: true, gps: false, landingZone: false }
+    ? { logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true, landingZone: true }
+    : { logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false, landingZone: false }
 }
 
 /** What the panel says before there is a ball. */
