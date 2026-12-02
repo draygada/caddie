@@ -28,7 +28,10 @@ describe('the hole line in the panel (replaces the top bar)', () => {
 })
 
 describe('nextHole', () => {
-  it('goes 10, 11, 12 and stops', () => {
+  it('goes 1, 2, 3, 10, 11, 12 and stops (part 31)', () => {
+    expect(nextHole(1)).toBe(2)
+    expect(nextHole(2)).toBe(3)
+    expect(nextHole(3)).toBe(10)
     expect(nextHole(10)).toBe(11)
     expect(nextHole(11)).toBe(12)
     expect(nextHole(12)).toBeNull()

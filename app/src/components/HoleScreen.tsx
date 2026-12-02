@@ -17,7 +17,7 @@ import { ClubPicker } from './ClubPicker'
 import { GpsNotice, GpsStatusText } from './GpsBadge'
 import { HoleMap } from './HoleMap'
 import { HolePill } from './HolePill'
-import { teeLabel } from './Home'
+import { SETUP_HOLES, teeLabel } from './Home'
 import { PlayDetails } from './PlayDetails'
 import { GpsRow, PlaySheet } from './PlaySheet'
 import { penaltyNotice, SimDetails } from './SimDetails'
@@ -62,12 +62,14 @@ export function holeLine(meta: Meta, tee: string): string {
 
 /** The hole after this one in the round, or null on the last (or on a hole outside the round). */
 export function nextHole(hole: HoleId): HoleId | null {
-  return hole === 10 ? 11 : hole === 11 ? 12 : null
+  const i = SETUP_HOLES.indexOf(hole)
+  return i >= 0 ? (SETUP_HOLES[i + 1] ?? null) : null
 }
 
 /** The hole before this one in the round, or null on the first. */
 export function prevHole(hole: HoleId): HoleId | null {
-  return hole === 12 ? 11 : hole === 11 ? 10 : null
+  const i = SETUP_HOLES.indexOf(hole)
+  return i > 0 ? SETUP_HOLES[i - 1] : null
 }
 
 const PLAIN_BUTTON = 'flex h-12 flex-1 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-body text-ink'

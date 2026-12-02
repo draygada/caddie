@@ -47,7 +47,7 @@ export function teeYards(meta: Meta, tee: string): string {
 }
 
 /** The round: the only holes the app offers. */
-export const SETUP_HOLES: HoleId[] = [10, 11, 12]
+export const SETUP_HOLES: HoleId[] = [1, 2, 3, 10, 11, 12]
 
 export function teeLabel(tee: string): string {
   return tee.charAt(0).toUpperCase() + tee.slice(1)
@@ -125,7 +125,7 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
   const scoreFix = useStore((s) => s.scoreFix)
   const startOver = useStore((s) => s.startOver)
 
-  // The round is holes 10 to 12: entering setup from anything else starts on 10.
+  // The round is SETUP_HOLES: entering setup from anything else starts on its first hole.
   useEffect(() => {
     if (picked && !SETUP_HOLES.includes(hole)) setHole(SETUP_HOLES[0])
   }, [picked, hole, setHole])
