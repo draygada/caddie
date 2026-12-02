@@ -4,13 +4,13 @@ Branch `part/24-app-icon`. Scope: `app/public/icons/`, `app/public/manifest.webm
 
 ## Purpose
 
-The app has a placeholder icon and no logo. This part replaces the icon with the Caddie mark and shows the same mark on the home page. The mark was first a silver C ring on a green square; since December 2026 it is the owner's vector logo: a golf ball outline in cardinal red arcs and black dimples around a block S with a tree, on white.
+The app has a placeholder icon and no logo. This part replaces the icon with the Caddie mark and shows the same mark on the home page. The mark was first a silver C ring on a green square; since December 2026 it is the owner's logo: a golf ball drawn as a cardinal red arc and black dimples around a block S with a tree, on white.
 
 ## What ships
 
 All files are cut from one source image supplied by the repository owner.
 
-- `app/public/icons/logo.svg`: the source, as supplied.
+- `app/public/icons/logo-source.webp`: the source image, as supplied.
 - `app/public/icons/icon-192.png`, `icon-512.png`: full-bleed squares on the logo's white, because iOS and Android apply their own corner mask. The manifest keeps exactly these two.
 - `app/public/icons/apple-touch-icon.png`: 180 by 180, full-bleed, no transparency (iOS paints transparent pixels black).
 - `app/public/icons/favicon.png`: 64 by 64, rounded corners, transparent outside them.
