@@ -30,6 +30,8 @@ export interface ClubParams {
   sigma_r: number
   sampled: boolean
   stats: ClubStats | null
+  /** Part 28: average direction offset in degrees, positive to the right. Absent reads as 0. */
+  mu_theta_deg?: number
 }
 export type LieName = 'tee' | 'fairway' | 'rough' | 'bunker'
 export interface LieMultipliers {

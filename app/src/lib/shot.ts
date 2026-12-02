@@ -173,7 +173,8 @@ export function clearAim(b: HoleBundle, player: Player, from: XY, lie: Lie, club
   const mult = player.lie[FROM_LIE_NAME[lie] ?? 'fairway']
   const carry = params.mu_c * mult.carry
   const spread = params.sigma_theta_deg * mult.sigma
-  const bearing = pinBearingDeg(b, from)
+  // The mean flight is the aim plus the club's offset (part 28).
+  const bearing = pinBearingDeg(b, from) + (params.mu_theta_deg ?? 0)
   // Clear means the mean shot and the shots one sigma either side of it all get through.
   const blocked = (d: number) =>
     [0, -spread, spread].some((off) => meanShotBlocked(b, from, bearing + d + off, carry))
@@ -262,7 +263,8 @@ export function sampleShot(
   const xZ = normal(rng)
   const rollZ = normal(rng)
   const xmix = u < params.p ? xZ + MISHIT_MEAN : xZ
-  const theta = params.sigma_theta_deg * mult.sigma * thetaZ
+  // The offset is the golfer's, so the lie does not scale it (part 28).
+  const theta = (params.mu_theta_deg ?? 0) + params.sigma_theta_deg * mult.sigma * thetaZ
   const carry = params.mu_c * mult.carry * (1 + params.sigma_d * mult.sigma * xmix)
   const bearing = pinBearingDeg(b, from)
   const a = ((bearing + dir_deg + theta) * Math.PI) / 180
