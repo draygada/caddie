@@ -1,6 +1,6 @@
 # Caddie: project rules for agents
 
-A personalized golf caddie for Stanford Golf Course holes 1, 2, 3, 10, 11, 12 (1 to 3 added in part 31). Hole play is a Markov decision process; a Python solver computes the optimal club and aim from every position offline, and a TypeScript web app shows it, first on a desktop (M1) and then on a phone with GPS (M2). CS 238 final project, Diego Raygada and Hylton Harvey.
+A personalized golf caddie for Stanford Golf Course, all 18 holes (10 to 12 first, 1 to 3 in part 31, the rest in part 33). Hole play is a Markov decision process; a Python solver computes the optimal club and aim from every position offline, and a TypeScript web app shows it, first on a desktop (M1) and then on a phone with GPS (M2). CS 238 final project, Diego Raygada and Hylton Harvey.
 
 Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUDE.md` or `app/CLAUDE.md`), then the one part file for your task in `docs/parts/`.
 
@@ -141,8 +141,9 @@ App (branch `part/1x-...`): see `app/CLAUDE.md`.
 | 29 | `docs/parts/29-simulate-shots.md` | `SimDetails.tsx`, `ClubPicker.tsx`, `SimTrail.tsx`; Simulate on the Play screen, one chosen shot at a time |
 | 30 | `docs/parts/30-tee-clears-trees.md` | `mdp.py`, `value_iteration.py`, `online.py`, `shot.ts`; a teed shot is not stopped by trees on the climb |
 | 32 | `docs/parts/32-bunker-model.md` | bunker shots: higher mishit rate, distance cap, roll by landing lie; `mdp.py`, `online.py`, `shot.ts`, `aim.ts` |
+| 33 | `docs/parts/33-all-eighteen.md` | `cli.py` hole list, hole files and bundles for 4 to 9 and 13 to 18, plus the app hole list and picker |
 
-Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12, then 1, 2, 3 (part 31). Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
+Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12, then 1, 2, 3 (part 31), then the other twelve (part 33). Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
 
 Repo: https://github.com/draygada/caddie (private). Python 3.12, Node 20. Handicap 15. Driver is always hit off a tee on the simulator; every other club off the mat.
 
