@@ -29,9 +29,9 @@ Three earlier versions were built and set aside, in this order: coloured 5 m squ
 
 ## Controls
 
-**The caddie box.** At the top left of the Play map, under the hole pill: a small card that says what the caddie recommends from here, whatever the player has done with the ring. Three lines: the label "Caddie", the recommended club ("Driver"), and the distance to the middle of its landing zone ("229 yd to zone"), which is the club's average distance on the caddie's line. It is hidden when there is no shot to recommend (no ball, or on the green). It is not a button. The map's attribution sits under it.
+**One top bar.** The hole pill of part 25 becomes one bar across the top of the Play map, edge to edge with an 8 px inset, so the top of the screen is a single surface. Left half: the previous and next arrows around "Hole 10" and its yardage and par, as before. Right half, after a divider: what the caddie recommends from here, whatever the player has done with the ring, in three lines: the label "Caddie", the recommended club ("Driver"), and the distance to the middle of its landing zone ("229 yd to zone"), which is the club's average distance on the caddie's line. With no shot to recommend (no ball, or on the green) the right half reads "No pick yet", so the bar keeps its shape. The right half is not a button. A separate card under the pill was built first and replaced: with the pill, the card, the attribution and two buttons the top of the map was five floating pieces.
 
-**The shot spread button** of part 25 moves from the top left to the top right, under the recenter button, to make room. It is unchanged otherwise: it shows or hides the finish dots for the ring's aim and starts off. The landing zone has no switch; it is always drawn in Play while there is a shot to recommend. Simulate is unchanged apart from the number on the ring: dots, no zone, no box.
+**The two map buttons** sit under the bar on the right: recenter, then the shot spread button of part 25 (moved from the top left; otherwise unchanged, it shows or hides the finish dots for the ring's aim and starts off). The attribution sits under the bar on the left. The landing zone has no switch; it is always drawn in Play while there is a shot to recommend. Simulate is unchanged apart from the number on the ring: dots, no zone, no bar.
 
 In the swiped-up sheet, under "Why this shot", a legend of one line: "Half of these shots finish inside the ring".
 
@@ -65,7 +65,7 @@ export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string
 2. **Features.** `zoneFeatures`. Tests: one closed ring whose points all sit at the ellipse's scale; one square per penalty cell.
 3. **Recommended outcome and aim.** `recommendedOutcome` and `recommendedAim` in the store. Tests: equal to the outcome and aim in force before the target moves; unchanged after `setTarget` and `setAimClub`.
 4. **Map and sheet.** The layers in `AimTarget`, the "Caddie" marker, the number on the ring's pill, the legend in `PlayDetails`. Tests on `targetLabel` and the legend copy.
-5. **Caddie box.** `CaddieBox` and `caddieBoxLines`, the spread button moved under the recenter button. Tests: the three lines for an aim; nothing without one.
+5. **Top bar.** `CaddieBox` and `caddieBoxLines` inside `HolePill`, which becomes the full width bar; the two map buttons under it. Tests: the three lines for an aim; the fallback lines without one.
 
 The branch history has more commits than slices, because the three earlier versions were built first.
 
