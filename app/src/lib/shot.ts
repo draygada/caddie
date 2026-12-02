@@ -135,10 +135,11 @@ function restBefore(b: HoleBundle, from: XY, bearingDeg: number, hit: number): X
  * the landing point, or the points one and two DESCENT_STEP_M short of it when they are
  * past the low part, taking the first on the line.
  */
-function carryStop(b: HoleBundle, from: XY, bearingDeg: number, carry: number): XY | null {
+function carryStop(b: HoleBundle, from: XY, bearingDeg: number, carry: number, teed: boolean): XY | null {
   if (carry <= 0) return null
   const low = lowFlightM(carry)
-  const climb = firstTreeDistance(b, from, bearingDeg, low)
+  // Part 30: a ball hit from a tee is never stopped on the climb.
+  const climb = teed ? Infinity : firstTreeDistance(b, from, bearingDeg, low)
   if (climb !== Infinity) return restBefore(b, from, bearingDeg, climb)
   const rad = (bearingDeg * Math.PI) / 180
   const sx = Math.sin(rad)
@@ -154,8 +155,8 @@ function carryStop(b: HoleBundle, from: XY, bearingDeg: number, carry: number): 
 /** A mean shot counts as blocked when trees stop it in the first half of its carry. */
 const BLOCKED_FRACTION = 0.5
 
-function meanShotBlocked(b: HoleBundle, from: XY, bearingDeg: number, carry: number): boolean {
-  const stop = carryStop(b, from, bearingDeg, carry)
+function meanShotBlocked(b: HoleBundle, from: XY, bearingDeg: number, carry: number, teed: boolean): boolean {
+  const stop = carryStop(b, from, bearingDeg, carry, teed)
   return stop !== null && Math.hypot(stop.x - from.x, stop.y - from.y) < BLOCKED_FRACTION * carry
 }
 
@@ -177,7 +178,7 @@ export function clearAim(b: HoleBundle, player: Player, from: XY, lie: Lie, club
   const bearing = pinBearingDeg(b, from) + (params.mu_theta_deg ?? 0)
   // Clear means the mean shot and the shots one sigma either side of it all get through.
   const blocked = (d: number) =>
-    [0, -spread, spread].some((off) => meanShotBlocked(b, from, bearing + d + off, carry))
+    [0, -spread, spread].some((off) => meanShotBlocked(b, from, bearing + d + off, carry, lie === 1))
   if (!blocked(dirDeg)) return dirDeg
   for (let step = 2; step <= 180; step += 2) {
     for (const d of [dirDeg - step, dirDeg + step]) {
@@ -274,7 +275,7 @@ export function sampleShot(
   const ua = ((bearing + dir_deg) * Math.PI) / 180
   let to = { x: land.x + roll * Math.sin(ua), y: land.y + roll * Math.cos(ua) }
   // Part 17: trees stop a ball that is below the canopy. Carry first, then the roll.
-  const stopped = carryStop(b, from, bearing + dir_deg + theta, carry)
+  const stopped = carryStop(b, from, bearing + dir_deg + theta, carry, fromLie === 1)
   if (stopped) to = stopped
   else if (roll !== 0) to = rollStop(b, land, bearing + dir_deg + (roll < 0 ? 180 : 0), Math.abs(roll)) ?? to
   const final = locate(b, to)
