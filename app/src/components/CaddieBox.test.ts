@@ -21,7 +21,7 @@ describe('caddie box (part 26)', () => {
     expect(caddieBoxLines({ ...aim, club: '9i', stopM: 112.47 })).toEqual({ label: 'Caddie', club: '9 iron', distance: '123 yd to zone' })
   })
 
-  it('is nothing without a shot to recommend', () => {
-    expect(caddieBoxLines(null)).toBeNull()
+  it('keeps its shape without a shot to recommend', () => {
+    expect(caddieBoxLines(null)).toEqual({ label: 'Caddie', club: 'No pick yet', distance: '' })
   })
 })

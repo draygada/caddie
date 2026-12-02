@@ -140,10 +140,6 @@ body {
   top: calc(72px + env(safe-area-inset-top));
   left: 8px;
 }
-/* part 26: under the caddie box (72 px top, 76 px tall, 8 px gap) */
-.maplibregl-map.with-caddie-box .maplibregl-ctrl-top-left {
-  top: calc(156px + env(safe-area-inset-top));
-}
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
   font-size: 13px;
   background: rgba(250, 250, 247, 0.8);
