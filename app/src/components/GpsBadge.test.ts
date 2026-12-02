@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { gridToLonLat, metresBetween } from '../lib/geo'
 import { readToyBundle } from '../lib/toyFiles'
-import { accuracyRing, CIRCLE_POINTS, gpsLabel, gpsProblemText } from './GpsBadge'
+import { accuracyRing, CIRCLE_POINTS, gpsLabel, gpsProblemText, hereFeatures } from './GpsBadge'
 
 describe('accuracyRing', () => {
   const meta = readToyBundle().meta
@@ -38,5 +38,31 @@ describe('gpsProblemText (part 21)', () => {
     expect(gpsProblemText('Permission denied')).toMatch(/^Location is turned off/)
     expect(gpsProblemText('Timeout expired')).toBe('Cannot find you yet: Timeout expired.')
     expect(gpsProblemText('This browser has no location service')).toBe('Cannot find you yet: This browser has no location service.')
+  })
+})
+
+describe('hereFeatures: the location dot (part 14 slice 7)', () => {
+  const meta = readToyBundle().meta
+
+  it('is one accuracy ring and one point at the fix', () => {
+    const at = gridToLonLat(meta, { x: 22, y: 13 })
+    const [ring, dot] = hereFeatures(meta, { ...at, accuracy_m: 8 })
+    expect(dot.geometry).toEqual({ type: 'Point', coordinates: [at.lon, at.lat] })
+    expect(dot.properties.kind).toBe('dot')
+    expect(ring.properties.kind).toBe('accuracy')
+    if (ring.geometry.type !== 'Polygon') throw new Error('expected a polygon')
+    for (const [lon, lat] of ring.geometry.coordinates[0]) expect(metresBetween(at, { lon, lat })).toBeCloseTo(8, 2)
+  })
+
+  it('works off the grid, where the player stands beside the hole', () => {
+    const at = gridToLonLat(meta, { x: -60, y: -20 })
+    const [ring, dot] = hereFeatures(meta, { ...at, accuracy_m: 5 })
+    expect(dot.geometry).toEqual({ type: 'Point', coordinates: [at.lon, at.lat] })
+    if (ring.geometry.type !== 'Polygon') throw new Error('expected a polygon')
+    expect(metresBetween(at, { lon: ring.geometry.coordinates[0][0][0], lat: ring.geometry.coordinates[0][0][1] })).toBeCloseTo(5, 2)
+  })
+
+  it('is empty without a fix', () => {
+    expect(hereFeatures(meta, null)).toEqual([])
   })
 })
