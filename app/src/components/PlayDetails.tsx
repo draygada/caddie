@@ -16,6 +16,9 @@ import { aimOffsetYd, aimText, lieLine } from './CaddiePanel'
 import { GpsStatusText } from './GpsBadge'
 import { shotLabel } from './ShotLogger'
 
+/** Part 26: what the circle on the map means. */
+export const ZONE_LEGEND = { title: 'The circle', ring: 'Aim anywhere in it: every spot is within a tenth of a stroke of the best' }
+
 export const SCORE_RUNS = 1000
 
 /** Histogram bars for the hole score: strokes from here plus the strokes already taken. */
@@ -178,6 +181,15 @@ function WhyThisShot() {
         <p className="num text-caption text-ink-2" data-testid="why-pin">
           {pinCost}
         </p>
+      )}
+      {segments.length > 0 && (
+        <div className="flex flex-col gap-1.5" data-testid="zone-legend">
+          <p className="text-caption text-ink-2">{ZONE_LEGEND.title}</p>
+          <p className="flex items-start gap-2 text-caption text-ink-2">
+            <span className="mt-0.5 h-3 w-5 shrink-0 rounded-full border-[2.5px] border-ink" aria-hidden="true" />
+            {ZONE_LEGEND.ring}
+          </p>
+        </div>
       )}
       <CaddiePick />
     </section>

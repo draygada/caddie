@@ -7,10 +7,12 @@ import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 
 import { type Aim, resolveAim, TARGET_RESET_M } from './lib/aim'
+import { aimOptions, aimZone, goodAims } from './lib/aimZone'
 import { lieAt, policyAt, valueNearest } from './lib/grid'
+import type { Zone } from './lib/landingZone'
 import { learnedPlayer, type Observation } from './lib/learn'
 import { type ActionOutcome, actionOutcome, createRolloutWorker, RolloutClient, type RolloutResult } from './lib/rollout'
-import { clearAim, pinBearingDeg } from './lib/shot'
+import { clearAim, locate, pinBearingDeg } from './lib/shot'
 import { type LoggedShot, logKey, toObservation } from './lib/shotLog'
 import type { HoleBundle, Lie, Mode, Player, XY } from './lib/types'
 
@@ -440,6 +442,47 @@ export function currentOutcome(s: AimInputs): ActionOutcome | null {
   const outcome = actionOutcome(bundle, player, ball, lie, aim.club, aim.dir_deg, s.mode, OUTCOME_DRAWS, 1)
   outcomeMemo = { aim, key, outcome }
   return outcome
+}
+
+let recAimMemo: { key: unknown[]; aim: Aim | null } | null = null
+
+/** Part 26: the caddie's own club and aim, whatever the player has done with the target. */
+export function recommendedAim(s: AimInputs): Aim | null {
+  if (s.target === null && s.aimClub === null) return currentAim(s)
+  const key = [s.bundle, s.player, s.ball, s.lieOverride, s.recommendation]
+  if (recAimMemo && sameKey(recAimMemo.key, key)) return recAimMemo.aim
+  let aim: Aim | null = null
+  const { bundle, player, ball, recommendation } = s
+  if (bundle && player && ball && recommendation && recommendation.club in player.clubs) {
+    const lie = s.lieOverride ?? lieAt(bundle, ball)
+    if ((lie >= 1 && lie <= 4) || lie === 8) aim = resolveAim(bundle, player, ball, lie, recommendation, null, null)
+  }
+  recAimMemo = { key, aim }
+  return aim
+}
+
+let zoneMemo: { key: unknown[]; zone: Zone | null } | null = null
+
+/**
+ * Part 26: the circle on the Play map, where to aim. It is the caddie's, so it ignores the
+ * target and the chosen club, and it is worked out once per cell the ball is in: scoring every
+ * option is a few hundred rollouts, too much to redo on every GPS fix.
+ */
+export function currentAimZone(s: AimInputs): Zone | null {
+  const { bundle, player, ball } = s
+  if (!bundle || !player || !ball) return null
+  const cell = locate(bundle, ball).i
+  // Whether there is a recommendation yet is part of the key, not which one: it changes on every fix.
+  const key = [bundle, player, cell, s.lieOverride, s.mode, s.recommendation !== null]
+  if (zoneMemo && sameKey(zoneMemo.key, key)) return zoneMemo.zone
+  const lie = s.lieOverride ?? lieAt(bundle, ball)
+  let zone: Zone | null = null
+  if ((lie >= 1 && lie <= 4) || lie === 8) {
+    const caddie = recommendedAim(s)
+    zone = aimZone(bundle.meta, goodAims(aimOptions(bundle, player, ball, lie, s.mode), caddie?.target))
+  }
+  zoneMemo = { key, zone }
+  return zone
 }
 
 // --- part 15: learning from the log ------------------------------------------------------------

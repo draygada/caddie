@@ -1,6 +1,6 @@
 /**
  * Satellite map of the hole with the hole polygons. The strokes-to-go heatmap was removed
- * from the app in part 21.
+ * from the app in part 21; part 26 draws a small landing zone around the aim instead.
  * Until the store exists (part 11) the bundle comes in as a prop from App.
  */
 import {
@@ -190,7 +190,7 @@ export interface HoleMapProps {
   bundle: HoleBundle | null
   tee: string
   /** Part 21: which layers this mode carries. */
-  parts?: { logger: boolean; playItOut: boolean; gps: boolean; spreadToggle?: boolean }
+  parts?: { logger: boolean; playItOut: boolean; gps: boolean; spreadToggle?: boolean; landingZone?: boolean }
 }
 
 const ALL_PARTS = { logger: true, playItOut: true, gps: true }
@@ -296,12 +296,21 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
   return (
     <div ref={container} className="h-full w-full">
       {map && <BallMarker map={map} />}
-      {map && <AimTarget map={map} spread={spread} />}
+      {map && <AimTarget map={map} spread={spread} zone={!!parts.landingZone} />}
       {map && parts.playItOut && <PlayItOutLayer map={map} />}
       {map && parts.logger && <ShotLogLayer map={map} />}
       {map && parts.gps && <GpsLayer map={map} />}
-      {parts.spreadToggle && (
-        <div className="absolute top-2 left-2 z-10 safe-top">
+      {/* Part 26: in Play the top bar spans the screen, so the buttons sit under it. */}
+      <div
+        className={`absolute right-2 z-10 flex flex-col gap-2 ${parts.landingZone ? '' : 'top-2 safe-top'}`}
+        style={parts.landingZone ? { top: 'calc(env(safe-area-inset-top) + 66px)' } : undefined}
+      >
+        <MapButton label="Recenter on the hole" onClick={() => bundle && map && fitToGrid(map, bundle.meta)}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" strokeLinejoin="round" />
+          </svg>
+        </MapButton>
+        {parts.spreadToggle && (
           <MapButton label={spread ? 'Hide shot spread' : 'Show shot spread'} pressed={spread} onClick={() => setSpread((v) => !v)}>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
               <circle cx="12" cy="12" r="2.2" />
@@ -313,14 +322,7 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
               <circle cx="4.5" cy="13.5" r="1.2" />
             </svg>
           </MapButton>
-        </div>
-      )}
-      <div className="absolute top-2 right-2 z-10 flex flex-col gap-2 safe-top">
-        <MapButton label="Recenter on the hole" onClick={() => bundle && map && fitToGrid(map, bundle.meta)}>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" strokeLinejoin="round" />
-          </svg>
-        </MapButton>
+        )}
       </div>
     </div>
   )

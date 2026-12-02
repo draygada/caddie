@@ -11,6 +11,7 @@ import { useGps } from '../hooks/useGps'
 import type { Meta } from '../lib/types'
 import { type HoleId, type Screen, useStore } from '../store'
 import { BagScreen } from './BagScreen'
+import { CaddieBox } from './CaddieBox'
 import { CaddiePanel, distanceToPinM, toYards } from './CaddiePanel'
 import { GpsNotice, GpsStatusText } from './GpsBadge'
 import { HoleMap } from './HoleMap'
@@ -31,12 +32,14 @@ export interface PanelParts {
   gps: boolean
   /** Part 25: a map button shows or hides the shot spread, which starts hidden. */
   spreadToggle: boolean
+  /** Part 26: the landing zone, the caddie's recommendation as a small heat map. */
+  landingZone: boolean
 }
 
 export function panelParts(screen: HoleMode): PanelParts {
   return screen === 'play'
-    ? { logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true }
-    : { logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false }
+    ? { logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true, landingZone: true }
+    : { logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false, landingZone: false }
 }
 
 /** What the panel says before there is a ball. */
@@ -109,9 +112,9 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
     return (
       <div className="relative h-full bg-surface text-ink">
         <HoleMap bundle={bundle} tee={tee} parts={parts} />
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center"
+        <div className="pointer-events-none absolute inset-x-2 top-0 z-20 flex justify-center"
           style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}>
-          <HolePill prev={prevHole(hole)} next={next} />
+          <HolePill prev={prevHole(hole)} next={next} aside={<CaddieBox />} />
         </div>
         <PlaySheet
             onMark={() => setBagOpen(true)}

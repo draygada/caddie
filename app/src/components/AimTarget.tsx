@@ -2,28 +2,43 @@
  * The aim on the map (part 22): a ring the player can drag or place with a tap, a line from
  * the ball to it and on to the pin with both distances, and a dot for where each of 200
  * shots with the current club finishes. Replaces the fixed aim arrow and its labels.
+ * Part 26 adds the aim zone: a circle around the best places to aim.
  */
 import { type GeoJSONSource, type Map as MLMap, Marker } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 
 import type { Aim } from '../lib/aim'
 import { gridToLonLat, lonLatToGrid } from '../lib/geo'
+import { zoneFeatures } from '../lib/landingZone'
 import { whenStyleReady } from '../lib/mapReady'
 import type { ActionOutcome } from '../lib/rollout'
 import { clubDisplayName, token } from '../lib/tokens'
 import type { Meta, XY } from '../lib/types'
-import { currentAim, currentOutcome, useStore } from '../store'
+import { currentAim, currentAimZone, currentOutcome, recommendedAim, useStore } from '../store'
 import { insideGrid } from './BallMarker'
 import { toYards } from './CaddiePanel'
 
 const SOURCE = 'aim-target'
+const ZONE = 'landing-zone'
 
-export function targetLabel(aim: Aim): string {
-  return `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.toTargetM))} yd`
+/**
+ * "Driver · 252 yd · fairway 50%". The share (part 26) is of the 200 shots drawn for this aim:
+ * the fairway, or the green when at least as many finish there.
+ */
+export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string {
+  const base = `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.stopM))} yd`
+  if (!share) return base
+  const onGreen = share.green >= share.fairway
+  return `${base} · ${onGreen ? 'green' : 'fairway'} ${Math.round(100 * (onGreen ? share.green : share.fairway))}%`
+}
+
+/** The label on the caddie's aim point once the player has moved away from it. */
+export function caddieLabel(aim: Aim): string {
+  return `Caddie · ${clubDisplayName(aim.club)}`
 }
 
 export function restLabel(aim: Aim): string {
-  return `${Math.round(toYards(aim.toPinM))} yd to pin`
+  return `${Math.round(toYards(aim.restM))} yd to pin`
 }
 
 function lonLat(meta: Meta, p: XY): [number, number] {
@@ -45,7 +60,22 @@ export function aimFeatures(meta: Meta, ball: XY, aim: Aim | null, finishes: Act
     properties: { kind: 'dot', penalty: f.penalty },
     geometry: { type: 'Point' as const, coordinates: lonLat(meta, f) },
   }))
-  return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.target, pin), line('aim', ball, aim.target)] }
+  // The solid line ends where the ball stops; if the ring is somewhere else, a thin line runs on
+  // to it, so the lines always meet at the ring: ball, stop, ring, pin.
+  const apart = aim.stop.x !== aim.target.x || aim.stop.y !== aim.target.y
+  const reach = apart ? [line('reach', aim.stop, aim.target)] : []
+  return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.target, pin), ...reach, line('aim', ball, aim.stop)] }
+}
+
+/** A small dot on the caddie's aim point with its label under it. */
+function caddieElement(): HTMLElement {
+  const el = document.createElement('div')
+  el.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none'
+  const dot = document.createElement('div')
+  dot.style.cssText = `width:10px;height:10px;border-radius:50%;background:${token('--color-surface-2')};box-shadow:0 0 0 1.5px rgba(17,23,20,0.75)`
+  el.appendChild(dot)
+  el.appendChild(pill())
+  return el
 }
 
 function ringElement(): HTMLElement {
@@ -66,15 +96,18 @@ function pill(): HTMLDivElement {
   return el
 }
 
-export function AimTarget({ map, spread = true }: { map: MLMap; spread?: boolean }) {
+export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; spread?: boolean; zone?: boolean }) {
   const bundle = useStore((s) => s.bundle)
   const ball = useStore((s) => s.ball)
   const aim = useStore(currentAim)
   const outcome = useStore(currentOutcome)
+  const aimZone = useStore(currentAimZone)
+  const recAim = useStore(recommendedAim)
   const setTarget = useStore((s) => s.setTarget)
   const ringRef = useRef<Marker | null>(null)
   const targetPillRef = useRef<Marker | null>(null)
   const restPillRef = useRef<Marker | null>(null)
+  const caddieRef = useRef<Marker | null>(null)
   const metaRef = useRef<Meta | null>(null)
   metaRef.current = bundle?.meta ?? null
 
@@ -111,6 +144,13 @@ export function AimTarget({ map, spread = true }: { map: MLMap; spread?: boolean
         paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.9 },
       })
       map.addLayer({
+        id: `${SOURCE}-reach`,
+        type: 'line',
+        source: SOURCE,
+        filter: ['==', ['get', 'kind'], 'reach'],
+        paint: { 'line-color': rec, 'line-width': 1.5, 'line-opacity': 0.7 },
+      })
+      map.addLayer({
         id: `${SOURCE}-aim`,
         type: 'line',
         source: SOURCE,
@@ -119,6 +159,58 @@ export function AimTarget({ map, spread = true }: { map: MLMap; spread?: boolean
       })
     })
   }, [map, bundle, ball, aim, outcome])
+
+  // Part 26: the aim zone, the circle around the best places to aim. It is the caddie's, so it
+  // does not follow the ring.
+  useEffect(() => {
+    if (!bundle) return
+    const data = zoneFeatures(bundle.meta, zone && ball ? aimZone : null)
+    return whenStyleReady(map, () => {
+      const source = map.getSource(ZONE) as GeoJSONSource | undefined
+      if (source) {
+        source.setData(data)
+        return
+      }
+      const under = () => (map.getLayer(`${SOURCE}-dots`) ? `${SOURCE}-dots` : undefined)
+      const only = (kind: string) => ['==', ['get', 'kind'], kind] as ['==', ['get', string], string]
+      const dark = 'rgba(17,23,20,0.7)'
+      map.addSource(ZONE, { type: 'geojson', data })
+      const fill = (kind: string, colour: string, opacity: number) =>
+        map.addLayer({ id: `${ZONE}-${kind}`, type: 'fill', source: ZONE, filter: only(kind), paint: { 'fill-color': colour, 'fill-opacity': opacity } }, under())
+      fill('ring', '#ffffff', 0.16)
+      fill('penalty', token('--color-bad'), 0.5)
+      const line = (id: string, kind: string, colour: string, width: number, dash?: number[]) =>
+        map.addLayer(
+          {
+            id: `${ZONE}-${id}`,
+            type: 'line',
+            source: ZONE,
+            filter: only(kind),
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': colour, 'line-width': width, ...(dash ? { 'line-dasharray': dash } : {}) },
+          },
+          under(),
+        )
+      // A dark casing under the white line, so it holds on pale and on dark ground.
+      line('ring-casing', 'ring', dark, 5)
+      line('ring-line', 'ring', '#ffffff', 2.5)
+    })
+  }, [map, bundle, ball, aimZone, zone])
+
+  // Part 26: once the player has moved off the caddie's aim, mark where it was.
+  useEffect(() => {
+    const show = zone && bundle && ball && aim?.custom && recAim
+    if (!show) {
+      caddieRef.current?.remove()
+      caddieRef.current = null
+      return
+    }
+    const at = lonLat(bundle.meta, recAim.target)
+    caddieRef.current ??= new Marker({ element: caddieElement(), anchor: 'top', offset: [0, -5] }).setLngLat(at).addTo(map)
+    caddieRef.current.setLngLat(at)
+    const label = caddieRef.current.getElement().querySelector('.map-pill')
+    if (label) label.textContent = caddieLabel(recAim)
+  }, [map, bundle, ball, aim, recAim, zone])
 
   // Part 25: the finish dots can be hidden; the lines and the ring always show.
   useEffect(
@@ -159,18 +251,31 @@ export function AimTarget({ map, spread = true }: { map: MLMap; spread?: boolean
       restPillRef.current = new Marker({ element: pill(), anchor: 'center' }).setLngLat(at).addTo(map)
     }
     ringRef.current.setLngLat(at)
-    targetPillRef.current?.setLngLat(at)
+    // The club's pill sits where the ball stops, which is the ring unless the ring is out of reach.
+    targetPillRef.current?.setLngLat(lonLat(meta, aim.stop))
+    // What is left to the pin: on the dashed line while the ball stops at the ring. When it stops
+    // somewhere else the figure is from there, not from the ring, so it goes on a second line of
+    // the club's pill and the pill on the dashed line is hidden.
+    const apart = aim.stop.x !== aim.target.x || aim.stop.y !== aim.target.y
     const mid = { x: (aim.target.x + meta.pin_xy[0]) / 2, y: (aim.target.y + meta.pin_xy[1]) / 2 }
     restPillRef.current?.setLngLat(lonLat(meta, mid))
     const t = targetPillRef.current?.getElement()
     const r = restPillRef.current?.getElement()
-    if (t) t.textContent = targetLabel(aim)
-    if (r) r.textContent = restLabel(aim)
-  }, [map, bundle, ball, aim, setTarget])
+    if (t) {
+      t.style.whiteSpace = 'pre'
+      t.style.textAlign = 'center'
+      t.style.borderRadius = apart ? '14px' : ''
+      t.textContent = apart ? `${targetLabel(aim, outcome?.share)}\n${restLabel(aim)}` : targetLabel(aim, outcome?.share)
+    }
+    if (r) {
+      r.textContent = restLabel(aim)
+      r.style.display = apart ? 'none' : ''
+    }
+  }, [map, bundle, ball, aim, outcome, setTarget])
 
   useEffect(
     () => () => {
-      for (const ref of [ringRef, targetPillRef, restPillRef]) {
+      for (const ref of [ringRef, targetPillRef, restPillRef, caddieRef]) {
         ref.current?.remove()
         ref.current = null
       }
