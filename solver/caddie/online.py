@@ -175,6 +175,7 @@ def shots_from_point(
         run,
         fx,
         fy,
+        teed=lie == Lie.TEE,
     )
     final_idx, final_lie, outside = locate(hole, fx, fy)
     water = final_lie == Lie.WATER

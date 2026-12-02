@@ -279,6 +279,14 @@ describe('flight height (part 17, amended)', () => {
     expect(s.y).toBeGreaterThanOrEqual(95)
     expect(s.lie).toBe(2)
   })
+
+  it('part 30: from a tee lie the climb ignores trees, the descent does not', () => {
+    const over = sampleShot(tall(3), p, tee, 1, 'test7i', 0, 'drop', meanShot()) // row at y 15 to 20
+    expect(over.y).toBeCloseTo(102.5, 9)
+    const down = sampleShot(tall(20), p, tee, 1, 'test7i', 0, 'drop', meanShot()) // row at y 100 to 105
+    expect(down.y).toBeLessThan(100)
+    expect(down.y).toBeGreaterThanOrEqual(95)
+  })
 })
 
 describe('clearAim: a grid aim that is blocked from the exact ball position (part 17)', () => {
@@ -289,6 +297,11 @@ describe('clearAim: a grid aim that is blocked from the exact ball position (par
   it('keeps an aim whose mean shot gets through', () => {
     expect(clearAim(trees, player, { x: 7.5, y: 2.5 }, 2, 'test7i', -24)).toBe(-24)
     expect(clearAim(trees, player, { x: 27.5, y: 32.5 }, 2, 'test7i', 0)).toBe(0) // past the row
+  })
+
+  it('part 30: from a tee lie no aim is blocked', () => {
+    expect(clearAim(trees, player, behind, 1, 'test7i', 0)).toBe(0)
+    expect(clearAim(trees, player, behind, 2, 'test7i', 0)).not.toBe(0)
   })
 
   it('moves a blocked aim to the nearest direction step that is clear by one sigma', () => {

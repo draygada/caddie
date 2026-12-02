@@ -199,6 +199,8 @@ def clear_dir_index(
         pin_bearing_deg(hole, (c + 0.5) * hole.cell_m, (r + 0.5) * hole.cell_m) + club.mu_theta_deg
     )
     n_bins = trees.ray.shape[1]
+    # Part 30: a teed shot is not stopped on the climb, so nothing is in reach of it.
+    reach = np.where(from_lie == int(Lie.TEE), -1.0, reach)
     blocked = np.zeros((cells.size, len(DIRECTIONS_DEG)), dtype=bool)
     for sign in (0.0, -1.0, 1.0):
         deg = bearing[:, None] + DIRECTIONS_DEG[None, :] + sign * spread[:, None]

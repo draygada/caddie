@@ -414,8 +414,11 @@ def _block_at_trees(
     run: np.ndarray,
     fx: np.ndarray,
     fy: np.ndarray,
+    teed: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Final resting points after the tree rule. (N, K) arrays; starts and roll bearing (N,).
+
+    ``teed`` (N,) marks shots from a tee lie, which are never stopped on the climb (part 30).
 
     Climb: the ray-table distance for the shot's bearing bin is within the low part of
     the carry (``low``). Descent: the landing cell, or the points one and two
@@ -426,7 +429,8 @@ def _block_at_trees(
     """
     bins = np.rint(carry_bearing_deg / RAY_BIN_DEG).astype(np.int64) % trees.ray.shape[1]
     ray = trees.ray[from_idx[:, None], bins]
-    stop = np.where(ray <= low, ray, np.inf)  # distance along the carry line; inf = not stopped
+    # distance along the carry line; inf = not stopped. A teed ball is not stopped on the climb.
+    stop = np.where((ray <= low) & ~teed[:, None], ray, np.inf)
 
     # Descent: the last 2 x DESCENT_STEP_M of the carry, from the per-cell lookup.
     bits = trees.descent[land_idx, bins]
@@ -479,8 +483,11 @@ def stop_at_trees_exact(
     run: np.ndarray,
     fx: np.ndarray,
     fy: np.ndarray,
+    teed: bool | np.ndarray = False,
 ) -> tuple[np.ndarray, np.ndarray]:
     """The tree rule for shots from continuous points, marched exactly (no tables).
+
+    ``teed`` marks shots from a tee lie, which are never stopped on the climb (part 30).
 
     The reference version: :func:`step_batch` approximates it with per-cell tables, and
     ``sampleShot`` in the app's shot.ts is the same procedure one shot at a time. All
@@ -498,7 +505,7 @@ def stop_at_trees_exact(
 
     flying = carry > 0
     climb = tree_march(hole, x0, y0, cb, max_m=max(float(low.max()), RAY_STEP_M))
-    stop = np.where(flying & (climb <= low), climb, np.inf)
+    stop = np.where(flying & (climb <= low) & ~np.broadcast_to(teed, shape), climb, np.inf)
     down = np.full(shape, np.inf)
     for j in range(3):  # points further back are earlier on the line, so they win
         s = carry - j * DESCENT_STEP_M
@@ -595,6 +602,7 @@ def step_batch(
             run,
             fx,
             fy,
+            from_li == int(Lie.TEE) - 1,
         )
     final_idx, final_lie, outside = locate(hole, fx, fy)
 

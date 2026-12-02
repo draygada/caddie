@@ -365,6 +365,20 @@ def test_clear_dir_index_steps_off_a_tree_and_keeps_the_target_in_the_open():
     assert TREE_COLS[0] > 1  # the edge cell really is off the row
 
 
+def test_clear_dir_index_never_steps_off_from_a_tee_lie():
+    """Part 30: a teed shot is not stopped on the climb, so no direction is blocked."""
+    from caddie.value_iteration import clear_dir_index
+    from tests.fixtures.toy_hole import TREE_ROW, toy_tree_hole
+
+    hole, player = toy_tree_hole(), toy_player()
+    dir0 = int(np.flatnonzero(DIRECTIONS_DEG == 0)[0])
+    behind = np.array([(TREE_ROW - 1) * hole.cols + 5])
+    teed = clear_dir_index(hole, player, behind, np.array([int(Lie.TEE)]), 0, np.array([dir0]))
+    assert teed[0] == dir0
+    low = clear_dir_index(hole, player, behind, np.array([int(Lie.FAIRWAY)]), 0, np.array([dir0]))
+    assert low[0] != dir0
+
+
 def test_clear_dir_index_is_the_target_on_a_hole_without_trees(toy):
     from caddie.value_iteration import aim_dir_index, clear_dir_index
 

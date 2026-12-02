@@ -690,7 +690,7 @@ def test_flight_fixture_matches_python():
 # part 17: the exact rule for continuous points (same literals as app/src/lib/shot.test.ts) ----
 
 
-def _exact(hole, x, y, bearing, carry, roll):
+def _exact(hole, x, y, bearing, carry, roll, **kwargs):
     from caddie.mdp import stop_at_trees_exact
 
     rad = np.radians(bearing)
@@ -709,6 +709,7 @@ def _exact(hole, x, y, bearing, carry, roll):
         np.array([roll]),
         np.array([fx]),
         np.array([fy]),
+        **kwargs,
     )
     return float(out[0][0]), float(out[1][0])
 
@@ -767,3 +768,43 @@ def test_landing_offsets_move_by_the_club_offset(draws):
     rough = {"carry": 1.0, "sigma": 1.3, "roll": 1.0}
     dx_rough, _, _ = landing_offsets(pushed, rough, draws, 0.0)
     assert np.allclose(dx_rough, dx)
+
+
+# part 30: a teed shot is not stopped on the climb -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("tree_row", "expected"),
+    [
+        (3, "clears"),  # y 15 to 20: inside the climb, which a teed ball ignores
+        (20, "descent"),  # y 100 to 105: it still comes down into them
+    ],
+)
+def test_a_teed_shot_ignores_trees_on_the_climb_only(tree_row, expected):
+    from tests.fixtures.toy_hole import tall_tree_hole
+
+    hole = tall_tree_hole(tree_row)
+    player, tables = _long_player()
+    tee = np.array([5])
+    teed = np.array([int(Lie.TEE)])
+    nxt, rew = step_batch(hole, player, tee, teed, 0, DIR0, tables, "drop")
+    rows = nxt[0] // hole.cols
+    assert np.all(rew == -1.0)
+    if expected == "clears":
+        assert np.all(rows >= 19)
+    else:
+        assert np.all(rows == 19)
+    # the same shot from a fairway lie is still stopped on the climb
+    low, _ = step_batch(hole, player, tee, np.array([int(Lie.FAIRWAY)]), 0, DIR0, tables, "drop")
+    if expected == "clears":
+        assert np.all(low[0] // hole.cols == 2)
+
+
+def test_exact_rule_lets_a_teed_shot_through_the_climb_but_not_the_descent():
+    from tests.fixtures.toy_hole import toy_tree_hole
+
+    hole = toy_tree_hole()  # trees at y 20 to 25 on the line
+    assert _exact(hole, 27.5, 2.5, 0.0, 25.0, 2.0, teed=True) == pytest.approx((27.5, 29.5))
+    assert _exact(hole, 27.5, 2.5, 0.0, 25.0, 2.0, teed=False) == pytest.approx((27.5, 18.0))
+    stopped = _exact(hole, 27.5, 2.5, 0.0, 20.0, 2.0, teed=True)  # lands at y 22.5, in the row
+    assert stopped[1] < 20.0
