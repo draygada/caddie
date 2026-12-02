@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { gridToLonLat } from './geo'
 import { rampColour, STOPS } from './heatmap'
-import { landingZone, ZONE_MAX_OPACITY, ZONE_SPAN_STROKES, type ZoneCell } from './landingZone'
+import { landingZone, ZONE_MAX_OPACITY, ZONE_SPAN_STROKES, type ZoneCell, zoneFeatures } from './landingZone'
 import { readToyBundle } from './toyFiles'
 
 const b = readToyBundle()
@@ -57,5 +58,26 @@ describe('landingZone', () => {
     expect(at(cells, 0, 0)?.opacity).toBeCloseTo(0.55, 9)
     expect(at(cells, 0, 6)?.opacity).toBeCloseTo(0.55 / 3, 9)
     expect(Math.max(...cells.map((z) => z.opacity))).toBeCloseTo(0.55, 9)
+  })
+})
+
+describe('zoneFeatures', () => {
+  it('is one closed square per cell at the cell corners, with its colour and opacity', () => {
+    const fc = zoneFeatures(b.meta, [{ r: 1, c: 2, t: 0, opacity: 0.4 }, { r: 3, c: 3, t: 1, opacity: 0.1 }])
+    expect(fc.features).toHaveLength(2)
+    const [first, second] = fc.features
+    if (first.geometry.type !== 'Polygon') throw new Error('not a polygon')
+    const ring = first.geometry.coordinates[0]
+    const corner = (x: number, y: number) => {
+      const { lon, lat } = gridToLonLat(b.meta, { x, y })
+      return [lon, lat]
+    }
+    expect(ring).toEqual([corner(10, 5), corner(15, 5), corner(15, 10), corner(10, 10), corner(10, 5)])
+    expect(first.properties).toEqual({ colour: 'rgb(29,43,83)', opacity: 0.4 })
+    expect(second.properties).toEqual({ colour: 'rgb(179,38,30)', opacity: 0.1 })
+  })
+
+  it('no cells is an empty collection', () => {
+    expect(zoneFeatures(b.meta, []).features).toEqual([])
   })
 })

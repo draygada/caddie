@@ -3,7 +3,11 @@
  * good it is to finish there and how likely. Built from the finishes the aim already draws.
  * Pure TypeScript.
  */
-import type { HoleBundle } from './types'
+import type { Feature, FeatureCollection, Polygon } from 'geojson'
+
+import { gridToLonLat } from './geo'
+import { rampColour } from './heatmap'
+import type { HoleBundle, Meta } from './types'
 
 /** The ramp spans the best cell in the zone to this many strokes worse: what a penalty costs. */
 export const ZONE_SPAN_STROKES = 1
@@ -51,4 +55,26 @@ export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[])
     cells.push({ r: Math.floor(i / cols), c: i % cols, t, opacity: (ZONE_MAX_OPACITY * n) / most })
   }
   return cells.sort((p, q) => p.r - q.r || p.c - q.c)
+}
+
+export type ZoneFeature = Feature<Polygon, { colour: string; opacity: number }>
+
+/** One square per cell, drawn as the 5 m cell it is (docs/design.md section 5: do not smooth). */
+export function zoneFeatures(meta: Meta, cells: ZoneCell[]): FeatureCollection<Polygon, { colour: string; opacity: number }> {
+  const m = meta.cell_m
+  const corner = (x: number, y: number) => {
+    const { lon, lat } = gridToLonLat(meta, { x, y })
+    return [lon, lat]
+  }
+  const features: ZoneFeature[] = cells.map((z) => {
+    const x = z.c * m
+    const y = z.r * m
+    const [red, green, blue] = rampColour(z.t)
+    return {
+      type: 'Feature',
+      properties: { colour: `rgb(${red},${green},${blue})`, opacity: z.opacity },
+      geometry: { type: 'Polygon', coordinates: [[corner(x, y), corner(x + m, y), corner(x + m, y + m), corner(x, y + m), corner(x, y)]] },
+    }
+  })
+  return { type: 'FeatureCollection', features }
 }
