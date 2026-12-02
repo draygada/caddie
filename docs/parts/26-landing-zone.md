@@ -4,14 +4,14 @@ Branch `part/26-landing-zone`. Scope: `app/src/lib/landingZone.ts` and its test,
 
 ## Purpose
 
-On the course the player wants to see where to hope the ball finishes, not only a line and a ring. This part draws the landing zone: two outlines around where the caddie's recommended shot is likely to finish. It never covers the whole hole. The strokes-to-go heat map that part 21 removed stays removed.
+On the course the player wants to see where to hope the ball finishes, not only a line and a ring. This part draws the landing zone: one ring around where the caddie's recommended shot is likely to finish. It never covers the whole hole. The strokes-to-go heat map that part 21 removed stays removed.
 
 ## What is drawn
 
 The zone is the caddie's recommendation: it is built from 200 simulated shots with the recommended club and aim, and it does not move when the player drags the ring or picks another club. The point of the screen is that the caddie says where to hit for the best score, and the ring is how the player explores other options against it. While the ring is on the caddie's aim the zone costs no new sampling (they are the same 200 shots).
 
-- **Two ellipses.** An ellipse is fitted to the finishes: its centre is their mean and its shape and tilt come from their covariance, so it is long where the shots spread long. The inner ellipse is scaled to hold half of the finishes and the outer to hold nine in ten, by taking the distance (measured in the ellipse's own shape) that half, or nine in ten, of the actual finishes fall within. So the two shares are true of the shots drawn, not assumed from a bell curve. Half and nine in ten are the usual pair for a spread: the likely result and nearly all results. Each axis has a floor of half a cell (2.5 m) of standard deviation so the shape never collapses to a line.
-- **Outlines, not a wash.** Each ellipse is drawn as a white outline with a dark casing, so it reads over grass in sunlight: the inner one solid, the outer one dashed and thinner. Inside, a faint white fill, a little stronger in the inner one. This is the "dispersion as a shape" of `docs/design.md` section 2.
+- **One ellipse.** An ellipse is fitted to the finishes: its centre is their mean and its shape and tilt come from their covariance, so it is long where the shots spread long. It is scaled to hold half of the finishes, by taking the distance (measured in the ellipse's own shape) that half of the actual finishes fall within. So the share is true of the shots drawn, not assumed from a bell curve. Each axis has a floor of half a cell (2.5 m) of standard deviation so the shape never collapses to a line. A second, dashed ellipse holding nine in ten of the finishes was built first and removed at the owner's request: with a wide spread it covered much of the hole and said little.
+- **An outline, not a wash.** The ellipse is drawn as a solid white outline with a dark casing, so it reads over grass in sunlight, with a faint white fill inside. This is the "dispersion as a shape" of `docs/design.md` section 2.
 - **Why an ellipse and not the cells.** Regions built cell by cell were tried first: on the hole 10 tee they came out as a jagged outline with stray islands. The ellipse gives up some truth for that: it does not bend around a bunker or a tree line the way the shots do.
 - **Red is trouble only.** A water or out of bounds cell that at least one of the shots finished in is filled red. Nothing else in the zone is red.
 - **The caddie's aim.** Once the player moves the ring or picks another club, a small marker labelled "Caddie" with the recommended club stays at the caddie's aim point, so the zone has an owner.
@@ -21,7 +21,7 @@ The zone is the caddie's recommendation: it is built from 200 simulated shots wi
 
 The ring's pill gains one absolute number for the aim in force, in both modes: the share of its 200 shots that finish on the fairway, or on the green when the green share is at least the fairway share. "Driver · 252 yd · fairway 50%", "8 iron · 142 yd · green 51%". It changes as the ring moves, which is what makes exploring worth it, and it lets two shots be compared, which the outlines alone do not.
 
-The ring is where the ball stops on average, so it cannot sit where no club reaches. When the player drags it past the longest club they may hit from here, or inside the shortest, it comes back along the dragged line to what the clubs reach; when the player picks a club, the ring sits at that club's distance on the line. The dragged direction is always kept. Before this a driver aimed at a point 337 yards away read "Driver · 337 yd" with the solid line drawn all the way there. `resolveAim` does this; `toTargetM` and `toPinM` are measured from the ring as it is shown.
+The ring is where the ball stops on average, so it cannot sit where no club reaches. When the player drags it past the longest club they may hit from here, it comes back along the dragged line to what that club reaches. There is no floor at the short end: a target closer than the shortest club stays where it was put, because any club can be hit softer and the green has to be reachable from close in. From the tee of a par 4 this means the ring cannot be put on the green: no club gets there, and the ring shows where the ball would stop on that line; when the player picks a club, the ring sits at that club's distance on the line. The dragged direction is always kept. Before this a driver aimed at a point 337 yards away read "Driver · 337 yd" with the solid line drawn all the way there. `resolveAim` does this; `toTargetM` and `toPinM` are measured from the ring as it is shown.
 
 ## History
 
@@ -31,23 +31,23 @@ Three earlier versions were built and set aside, in this order: coloured 5 m squ
 
 The map button at the top left of Play stays what part 25 made it: it shows or hides the shot spread (the finish dots) for the ring's aim and starts off. The landing zone has no switch; it is always drawn in Play while there is a shot to recommend. Simulate is unchanged apart from the number on the ring: dots, no zone.
 
-In the swiped-up sheet, under "Why this shot", a legend of two lines: "Solid line: half of these shots finish inside" and "Dashed line: nine in ten".
+In the swiped-up sheet, under "Why this shot", a legend of one line: "Half of these shots finish inside the ring".
 
 ## Interface
 
 ```ts
 // lib/landingZone.ts (pure)
-export const ZONE_LEVELS = { inner: 0.5, outer: 0.9 }
+export const ZONE_SHARE = 0.5
 export interface Zone {
   cx: number; cy: number          // the mean finish, grid metres
   theta: number                   // direction of the long axis, radians from +x
   a: number; b: number            // standard deviation along the long and the short axis, metres
-  inner: number; outer: number    // scale of each ellipse, in standard deviations
+  scale: number                   // scale of the ellipse, in standard deviations
   penalty: number[]               // flat indices of water and OB cells a shot finished in
 }
 export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[]): Zone | null
-export function zoneDistance(zone: Zone, p: XY): number // in standard deviations; inside the inner ellipse when <= zone.inner
-export function zoneFeatures(meta: Meta, zone: Zone): FeatureCollection // two polygons and the penalty squares, `kind` in inner | outer | penalty
+export function zoneDistance(zone: Zone, p: XY): number // in standard deviations; inside the ellipse when <= zone.scale
+export function zoneFeatures(meta: Meta, zone: Zone): FeatureCollection // the ellipse and the penalty squares, `kind` in ring | penalty
 
 // store.ts
 export function recommendedOutcome(s): ActionOutcome | null
@@ -59,8 +59,8 @@ export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string
 
 ## Slices
 
-1. **Ellipses.** `landingZone` and `zoneDistance`. Tests on the toy hole: no finishes gives null; at least half of the finishes are within the inner scale and nine in ten within the outer; shots spread along the hole give a long axis along the hole; a single finish still has a shape (the floor); water and out of bounds cells a shot finished in are listed as penalty.
-2. **Features.** `zoneFeatures`. Tests: one closed ring per ellipse whose points all sit at that ellipse's scale; one square per penalty cell.
+1. **Ellipses.** `landingZone` and `zoneDistance`. Tests on the toy hole: no finishes gives null; half of the finishes are within the scale; shots spread along the hole give a long axis along the hole; a single finish still has a shape (the floor); water and out of bounds cells a shot finished in are listed as penalty.
+2. **Features.** `zoneFeatures`. Tests: one closed ring whose points all sit at the ellipse's scale; one square per penalty cell.
 3. **Recommended outcome and aim.** `recommendedOutcome` and `recommendedAim` in the store. Tests: equal to the outcome and aim in force before the target moves; unchanged after `setTarget` and `setAimClub`.
 4. **Map and sheet.** The layers in `AimTarget`, the "Caddie" marker, the number on the ring's pill, the legend in `PlayDetails`. Tests on `targetLabel` and the legend copy.
 
@@ -68,7 +68,7 @@ The branch history has more commits than slices, because the three earlier versi
 
 ## Done when
 
-In Play at 375 px wide, with a ball on the hole 10 tee, two white ellipses show around the caddie's landing area and nowhere else, the ring's pill reads "Driver · 252 yd · fairway 50%" or the like, and after the ring is dragged the outlines stay put with a "Caddie" marker at the recommended aim.
+In Play at 375 px wide, with a ball on the hole 10 tee, one white ellipse shows around the caddie's landing area and nowhere else, the ring's pill reads "Driver · 252 yd · fairway 50%" or the like, and after the ring is dragged the outlines stay put with a "Caddie" marker at the recommended aim.
 
 ## Pitfalls
 
