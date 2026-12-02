@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { useGps } from '../hooks/useGps'
 import type { Meta } from '../lib/types'
 import { type HoleId, type Screen, useStore } from '../store'
+import { BagScreen } from './BagScreen'
 import { CaddiePanel, distanceToPinM, toYards } from './CaddiePanel'
 import { GpsNotice, GpsStatusText } from './GpsBadge'
 import { HoleMap } from './HoleMap'
@@ -76,6 +77,7 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
   const [attempt, setAttempt] = useState(0)
   useGps(parts.gps, attempt)
   const next = nextHole(hole)
+  const [bagOpen, setBagOpen] = useState(false)
 
   const notice = (
     <>
@@ -110,7 +112,7 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
           <PlaySheet
-            onMark={() => undefined}
+            onMark={() => setBagOpen(true)}
             notice={
               <>
                 {error && (
@@ -134,6 +136,7 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
             )}
           </PlaySheet>
         </div>
+        {bagOpen && <BagScreen onClose={() => setBagOpen(false)} />}
       </div>
     )
   }
