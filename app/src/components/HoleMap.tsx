@@ -55,9 +55,16 @@ function sheetHeightPx(): number {
 }
 
 /** Padding that keeps the fitted hole clear of the map button and the sheet. */
+/** Room at the top: the hole pill in Play (part 25), else just the map button. */
+function topPaddingPx(): number {
+  if (typeof document === 'undefined') return TOP_BAR_PADDING_PX
+  const pill = document.querySelector('nav[aria-label="Hole"]')
+  return pill ? pill.getBoundingClientRect().bottom + FIT_PADDING_PX / 2 : TOP_BAR_PADDING_PX
+}
+
 export function fitPadding(): { top: number; bottom: number; left: number; right: number } {
   return {
-    top: TOP_BAR_PADDING_PX,
+    top: topPaddingPx(),
     bottom: isPhone() ? sheetHeightPx() : FIT_PADDING_PX,
     left: FIT_PADDING_PX,
     right: FIT_PADDING_PX,
@@ -182,7 +189,7 @@ export interface HoleMapProps {
   bundle: HoleBundle | null
   tee: string
   /** Part 21: which layers this mode carries. */
-  parts?: { logger: boolean; playItOut: boolean; gps: boolean }
+  parts?: { logger: boolean; playItOut: boolean; gps: boolean; spreadToggle?: boolean }
 }
 
 const ALL_PARTS = { logger: true, playItOut: true, gps: true }
@@ -192,6 +199,8 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
   const mapRef = useRef<MLMap | null>(null)
   const [map, setMap] = useState<MLMap | null>(null)
   const teeRef = useRef(tee)
+  // Part 25: with a toggle the spread starts hidden; without one it always shows.
+  const [spread, setSpread] = useState(!parts.spreadToggle)
 
   // Mount once.
   useEffect(() => {
@@ -286,15 +295,29 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
   return (
     <div ref={container} className="h-full w-full">
       {map && <BallMarker map={map} />}
-      {map && <AimTarget map={map} />}
+      {map && <AimTarget map={map} spread={spread} />}
       {map && parts.playItOut && <PlayItOutLayer map={map} />}
       {map && parts.logger && <ShotLogLayer map={map} />}
       {map && parts.gps && <GpsLayer map={map} />}
+      {parts.spreadToggle && (
+        <div className="absolute top-2 left-2 z-10 safe-top">
+          <MapButton label={spread ? 'Hide shot spread' : 'Show shot spread'} pressed={spread} onClick={() => setSpread((v) => !v)}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="12" r="2.2" />
+              <circle cx="6" cy="8" r="1.6" />
+              <circle cx="17.5" cy="6.5" r="1.6" />
+              <circle cx="18.5" cy="15" r="1.6" />
+              <circle cx="8" cy="17.5" r="1.6" />
+              <circle cx="12.5" cy="4" r="1.2" />
+              <circle cx="4.5" cy="13.5" r="1.2" />
+            </svg>
+          </MapButton>
+        </div>
+      )}
       <div className="absolute top-2 right-2 z-10 flex flex-col gap-2 safe-top">
         <MapButton label="Recenter on the hole" onClick={() => bundle && map && fitToGrid(map, bundle.meta)}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="7" />
-            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" strokeLinejoin="round" />
           </svg>
         </MapButton>
       </div>

@@ -118,7 +118,7 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
   return (
     <section
       aria-label="Caddie"
-      className="pointer-events-auto mx-auto flex max-h-[78dvh] w-full max-w-md flex-col rounded-t-2xl border-t border-line bg-surface shadow-[0_-4px_20px_rgba(0,0,0,0.14)] md:mb-4 md:rounded-2xl md:border"
+      className="pointer-events-auto mx-auto flex max-h-[72dvh] w-full max-w-md flex-col rounded-t-2xl border-t border-line bg-surface shadow-[0_-4px_20px_rgba(0,0,0,0.14)] md:mb-4 md:rounded-2xl md:border"
     >
       {notice && <div className="flex flex-col gap-2 px-4 pt-2 empty:hidden">{notice}</div>}
       <div className="relative grid grid-cols-[1fr_auto_1fr] items-end gap-3 px-4 pt-5 pb-2" data-testid="play-bar">

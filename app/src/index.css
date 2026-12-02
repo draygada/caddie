@@ -136,7 +136,7 @@ body {
   right: 8px;
 }
 /* below the floating top bar (56 px plus its 8 px inset) */
-.maplibregl-ctrl-top-left {
+.maplibregl-map .maplibregl-ctrl-top-left {
   top: calc(72px + env(safe-area-inset-top));
   left: 8px;
 }
