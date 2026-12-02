@@ -43,6 +43,16 @@ export interface GpsStatus {
 /** What the GPS status line and notice show. Separate from the main store, whose shape is fixed in part 11. */
 export const useGpsStatus = create<GpsStatus>()(() => ({ enabled: false, error: null, outside: false }))
 
+/** The device's last fix as it came, on the hole or off it (slice 7). The map marks it. */
+export interface Here {
+  lon: number
+  lat: number
+  accuracy_m: number
+}
+
+/** Where the player is. Unlike `store.gps` it ignores the follow rule, the jitter rule and the grid. */
+export const useHere = create<{ here: Here | null }>()(() => ({ here: null }))
+
 function insideGrid(meta: Meta, p: XY): boolean {
   return p.x >= 0 && p.y >= 0 && p.x < meta.cols * meta.cell_m && p.y < meta.rows * meta.cell_m
 }
@@ -67,6 +77,7 @@ export function startGps(geo: GeoLike): () => void {
   })
 
   const onFix = (p: FixLike) => {
+    useHere.setState({ here: { lon: p.coords.longitude, lat: p.coords.latitude, accuracy_m: p.coords.accuracy } })
     const { bundle, gps, setGps } = useStore.getState()
     if (!bundle) return
     const xy = lonLatToGrid(bundle.meta, p.coords.longitude, p.coords.latitude)
@@ -87,6 +98,7 @@ export function startGps(geo: GeoLike): () => void {
   }
   const onError = (e: { message: string }) => {
     useStore.getState().setGps(null)
+    useHere.setState({ here: null })
     useGpsStatus.setState({ error: e.message || 'Location unavailable' })
   }
 
@@ -95,6 +107,7 @@ export function startGps(geo: GeoLike): () => void {
     unsubscribe()
     geo.clearWatch(id)
     useStore.getState().setGps(null)
+    useHere.setState({ here: null })
     useStore.getState().setUseWorker(false)
     useGpsStatus.setState({ enabled: false, error: null, outside: false })
   }

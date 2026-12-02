@@ -4,7 +4,7 @@ import { gridToLonLat } from '../lib/geo'
 import { readToyBundle } from '../lib/toyFiles'
 import type { XY } from '../lib/types'
 import { initialState, useStore } from '../store'
-import { type GeoLike, GPS_HOLD_MS, GPS_OPTIONS, MIN_MOVE_M, startGps, useGpsStatus } from './useGps'
+import { type GeoLike, GPS_HOLD_MS, GPS_OPTIONS, MIN_MOVE_M, startGps, useGpsStatus, useHere } from './useGps'
 
 type Success = (p: { coords: { longitude: number; latitude: number; accuracy: number } }) => void
 type Failure = (e: { message: string }) => void
@@ -202,5 +202,57 @@ describe('try again (part 21)', () => {
     f.fix({ x: 22, y: 13 })
     expect(gpsNow().x).toBeCloseTo(22, 3)
     stopAgain()
+  })
+})
+
+describe('here: the location dot (part 14 slice 7)', () => {
+  const hereNow = () => must(useHere.getState().here)
+
+  it('keeps every fix as lon, lat and accuracy', () => {
+    const f = fakeGeo()
+    const stop = startGps(f.geo)
+    expect(useHere.getState().here).toBeNull()
+    f.fix({ x: 22, y: 13 }, 6)
+    const want = gridToLonLat(metaNow(), { x: 22, y: 13 })
+    expect(hereNow().lon).toBeCloseTo(want.lon, 9)
+    expect(hereNow().lat).toBeCloseTo(want.lat, 9)
+    expect(hereNow().accuracy_m).toBe(6)
+    stop()
+  })
+
+  it('also when the fix is off the hole, where the ball does not follow', () => {
+    const f = fakeGeo()
+    const stop = startGps(f.geo)
+    f.fix({ x: -40, y: 10 }, 5)
+    expect(useStore.getState().gps).toBeNull()
+    const want = gridToLonLat(metaNow(), { x: -40, y: 10 })
+    expect(hereNow().lon).toBeCloseTo(want.lon, 9)
+    expect(hereNow().lat).toBeCloseTo(want.lat, 9)
+    stop()
+  })
+
+  it('also while fixes are held back after the ball was moved by hand, and for jitter', () => {
+    const f = fakeGeo()
+    const stop = startGps(f.geo)
+    f.fix({ x: 20, y: 10 })
+    useStore.getState().setBall({ x: 30, y: 30 })
+    f.fix({ x: 20.5, y: 12 })
+    expect(gpsNow().y).toBeCloseTo(10, 3) // held back
+    const want = gridToLonLat(metaNow(), { x: 20.5, y: 12 })
+    expect(hereNow().lat).toBeCloseTo(want.lat, 9)
+    expect(hereNow().lon).toBeCloseTo(want.lon, 9)
+    stop()
+  })
+
+  it('is cleared by an error and by stopping the watch', () => {
+    const f = fakeGeo()
+    const stop = startGps(f.geo)
+    f.fix({ x: 20, y: 10 })
+    f.fail('Timeout expired')
+    expect(useHere.getState().here).toBeNull()
+    f.fix({ x: 20, y: 10 })
+    expect(useHere.getState().here).not.toBeNull()
+    stop()
+    expect(useHere.getState().here).toBeNull()
   })
 })

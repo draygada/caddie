@@ -6,8 +6,8 @@
 import type { GeoJSONSource, Map as MLMap } from 'maplibre-gl'
 import { useEffect } from 'react'
 
-import { type GpsStatus, useGpsStatus } from '../hooks/useGps'
-import { gridToLonLat } from '../lib/geo'
+import { type GpsStatus, type Here, useGpsStatus, useHere } from '../hooks/useGps'
+import { gridToLonLat, lonLatToGrid } from '../lib/geo'
 import { whenStyleReady } from '../lib/mapReady'
 import { token } from '../lib/tokens'
 import type { Meta } from '../lib/types'
@@ -15,6 +15,8 @@ import { type Gps, useStore } from '../store'
 
 export const CIRCLE_POINTS = 32
 const SOURCE = 'gps-accuracy'
+/** Slice 7: the dot's radius on screen, the same at every zoom. */
+export const DOT_RADIUS_PX = 8
 
 /** Lon/lat ring of radius `accuracy_m` around the fix, closed, `CIRCLE_POINTS` segments. */
 export function accuracyRing(meta: Meta, gps: Gps): [number, number][] {
@@ -45,37 +47,58 @@ export function GpsStatusText() {
   return <span className={status.error ? 'text-bad' : undefined}>{gpsLabel(status, gps)}</span>
 }
 
-/** The accuracy circle around the live position. GPS itself is started by the Play screen (part 21). */
+export interface HereFeature {
+  type: 'Feature'
+  properties: { kind: 'accuracy' | 'dot' }
+  geometry: { type: 'Polygon'; coordinates: [number, number][][] } | { type: 'Point'; coordinates: [number, number] }
+}
+
+/** Slice 7: the accuracy ring and the dot at the player's position; empty without a fix. Works off the grid. */
+export function hereFeatures(meta: Meta, here: Here | null): HereFeature[] {
+  if (!here) return []
+  const at = lonLatToGrid(meta, here.lon, here.lat)
+  return [
+    {
+      type: 'Feature',
+      properties: { kind: 'accuracy' },
+      geometry: { type: 'Polygon', coordinates: [accuracyRing(meta, { ...at, accuracy_m: here.accuracy_m })] },
+    },
+    { type: 'Feature', properties: { kind: 'dot' }, geometry: { type: 'Point', coordinates: [here.lon, here.lat] } },
+  ]
+}
+
+/**
+ * The player's position: a dot with the accuracy circle around it (slice 7). It follows every
+ * fix, on the hole or off it. GPS itself is started by the Play screen (part 21).
+ */
 export function GpsLayer({ map }: { map: MLMap }) {
-  const gps = useStore((s) => s.gps)
+  const here = useHere((s) => s.here)
   const bundle = useStore((s) => s.bundle)
 
   useEffect(() => {
-    const data = {
-      type: 'FeatureCollection' as const,
-      features:
-        bundle && gps
-          ? [
-              {
-                type: 'Feature' as const,
-                properties: {},
-                geometry: { type: 'Polygon' as const, coordinates: [accuracyRing(bundle.meta, gps)] },
-              },
-            ]
-          : [],
-    }
+    const data = { type: 'FeatureCollection' as const, features: bundle ? hereFeatures(bundle.meta, here) : [] }
+    const DOT = `${SOURCE}-dot`
     return whenStyleReady(map, () => {
       const source = map.getSource(SOURCE) as GeoJSONSource | undefined
       if (source) {
         source.setData(data)
+        // Layers added since (the aim line, the landing zone) must not cover the dot.
+        if (map.getLayer(DOT)) map.moveLayer(DOT)
         return
       }
       const colour = token('--color-gps')
       map.addSource(SOURCE, { type: 'geojson', data })
-      map.addLayer({ id: `${SOURCE}-fill`, type: 'fill', source: SOURCE, paint: { 'fill-color': colour, 'fill-opacity': 0.15 } })
-      map.addLayer({ id: `${SOURCE}-line`, type: 'line', source: SOURCE, paint: { 'line-color': colour, 'line-width': 2 } })
+      map.addLayer({ id: `${SOURCE}-fill`, type: 'fill', source: SOURCE, filter: ['==', ['get', 'kind'], 'accuracy'], paint: { 'fill-color': colour, 'fill-opacity': 0.15 } })
+      map.addLayer({ id: `${SOURCE}-line`, type: 'line', source: SOURCE, filter: ['==', ['get', 'kind'], 'accuracy'], paint: { 'line-color': colour, 'line-width': 2 } })
+      map.addLayer({
+        id: DOT,
+        type: 'circle',
+        source: SOURCE,
+        filter: ['==', ['get', 'kind'], 'dot'],
+        paint: { 'circle-radius': DOT_RADIUS_PX, 'circle-color': colour, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
+      })
     })
-  }, [map, bundle, gps])
+  }, [map, bundle, here])
 
   return null
 }

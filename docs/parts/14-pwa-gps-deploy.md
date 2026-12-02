@@ -37,6 +37,7 @@ CI: GitHub Actions on PR: `uv run pytest` in `solver/`, `npm ci && npm test && n
 4. **PWA config.** `npm run build` emits `sw.js` and the manifest; Lighthouse PWA audit passes installable.
 5. **Tile pre-warm.** After bundle load, tiles for the three zooms are requested; verify count in the Network panel; cache hit on reload with the network disabled.
 6. **Deploy and CI.** Vercel preview on PR, production on main; CI workflow green.
+7. **Location dot.** Added after the first rounds of testing: the owner asked that the player's current location is always marked. Until now the only mark was the accuracy circle, which is a few pixels wide at a good fix, sits under the ball, and disappears when the fix is off the hole's grid or held back after a manual move. Rule: in Play, every fix the watch delivers is kept as `here` (`lon`, `lat`, `accuracy_m`) in a small store of its own, `useHere`, whatever the follow rule, the jitter rule or the grid say. The map draws a dot at `here` in `--color-gps` with a white edge, 8 px radius at every zoom, with the accuracy circle around it, also when the player stands off the hole. An error or stopping the watch clears `here`, and with it the dot. The ball still follows `store.gps` exactly as before. Tests: `here` is written for a fix on the grid, off the grid and during the hold after a manual move, and cleared on error and on stop; `hereFeatures` gives one ring of radius `accuracy_m` and one point at the fix, and nothing without a fix.
 
 ## Done when
 
