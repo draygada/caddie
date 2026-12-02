@@ -303,7 +303,7 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
       {/* Part 26: in Play the top bar spans the screen, so the buttons sit under it. */}
       <div
         className={`absolute right-2 z-10 flex flex-col gap-2 ${parts.landingZone ? '' : 'top-2 safe-top'}`}
-        style={parts.landingZone ? { top: 'calc(env(safe-area-inset-top) + 83px)' } : undefined}
+        style={parts.landingZone ? { top: 'calc(env(safe-area-inset-top) + 66px)' } : undefined}
       >
         <MapButton label="Recenter on the hole" onClick={() => bundle && map && fitToGrid(map, bundle.meta)}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">

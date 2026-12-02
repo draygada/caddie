@@ -47,7 +47,7 @@ export function HolePill({ prev, next, aside }: HolePillProps) {
       <button type="button" className={ARROW} disabled={prev === null} aria-label="Previous hole" onClick={() => prev !== null && setHole(prev)}>
         <Chevron back />
       </button>
-      <div className={`flex flex-col items-center px-1 leading-tight ${aside ? 'min-w-[92px]' : 'min-w-[104px]'}`} aria-live="polite">
+      <div className={`flex flex-col items-center px-1 leading-tight ${aside ? 'min-w-[88px]' : 'min-w-[104px]'}`} aria-live="polite">
         <span className="num text-body font-semibold text-ink">Hole {hole}</span>
         <span className="num text-caption text-ink-2" data-testid="pill-line">
           {ready ? pillLine(bundle.meta, tee) : 'Loading'}

@@ -17,11 +17,11 @@ const aim: Aim = {
 
 describe('caddie box (part 26)', () => {
   it('names the recommended club and the distance to the middle of its zone', () => {
-    expect(caddieBoxLines(aim)).toEqual({ label: 'Caddie', club: 'Driver', distance: '229 yd to zone' })
-    expect(caddieBoxLines({ ...aim, club: '9i', stopM: 112.47 })).toEqual({ label: 'Caddie', club: '9 iron', distance: '123 yd to zone' })
+    expect(caddieBoxLines(aim)).toEqual({ club: 'Driver', note: 'Caddie pick · 229 yd' })
+    expect(caddieBoxLines({ ...aim, club: '9i', stopM: 112.47 })).toEqual({ club: '9 iron', note: 'Caddie pick · 123 yd' })
   })
 
   it('keeps its shape without a shot to recommend', () => {
-    expect(caddieBoxLines(null)).toEqual({ label: 'Caddie', club: 'No pick yet', distance: '' })
+    expect(caddieBoxLines(null)).toEqual({ club: 'No pick yet', note: 'Caddie pick' })
   })
 })
