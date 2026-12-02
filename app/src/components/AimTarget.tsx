@@ -21,14 +21,26 @@ import { toYards } from './CaddiePanel'
 const SOURCE = 'aim-target'
 const ZONE = 'landing-zone'
 
-/** "To target · 150 yd": from the ball to the ring. The club is in the top bar, not on the pill. */
-export function targetLabel(aim: Aim): string {
-  return `To target · ${Math.round(toYards(aim.toTargetM))} yd`
+/** A pill's two parts: the yardage, and in much smaller type what it measures. */
+export interface PillLabel {
+  yards: string
+  words: string
 }
 
-/** "Target to pin · 100 yd": from the ring to the pin. */
-export function restLabel(aim: Aim): string {
-  return `Target to pin · ${Math.round(toYards(aim.toPinM))} yd`
+/** "150 yd to target": from the ball to the ring. The club is in the top bar, not on the pill. */
+export function targetLabel(aim: Aim): PillLabel {
+  return { yards: `${Math.round(toYards(aim.toTargetM))} yd`, words: 'to target' }
+}
+
+/** "100 yd to pin": from the ring to the pin. */
+export function restLabel(aim: Aim): PillLabel {
+  return { yards: `${Math.round(toYards(aim.toPinM))} yd`, words: 'to pin' }
+}
+
+/** Where the two pills sit: the middle of the line each one measures. */
+export function pillPoints(ball: XY, target: XY, pin: XY): { toTarget: XY; toPin: XY } {
+  const mid = (a: XY, b: XY): XY => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+  return { toTarget: mid(ball, target), toPin: mid(target, pin) }
 }
 
 function lonLat(meta: Meta, p: XY): [number, number] {
@@ -80,7 +92,18 @@ function pill(): HTMLDivElement {
   const el = document.createElement('div')
   el.className = 'map-pill'
   el.setAttribute('aria-hidden', 'true')
+  const words = document.createElement('span')
+  words.style.cssText = 'font-size:10px;font-weight:500;opacity:0.8;margin-left:4px'
+  el.append(document.createElement('span'), words)
   return el
+}
+
+function setPill(marker: Marker | null, at: [number, number], label: PillLabel): void {
+  if (!marker) return
+  marker.setLngLat(at)
+  const [yards, words] = marker.getElement().children
+  yards.textContent = label.yards
+  words.textContent = label.words
 }
 
 export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; spread?: boolean; zone?: boolean }) {
@@ -93,6 +116,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   const setTarget = useStore((s) => s.setTarget)
   const ringRef = useRef<Marker | null>(null)
   const targetPillRef = useRef<Marker | null>(null)
+  const pinPillRef = useRef<Marker | null>(null)
   const caddieRef = useRef<Marker | null>(null)
   const metaRef = useRef<Meta | null>(null)
   metaRef.current = bundle?.meta ?? null
@@ -208,7 +232,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   // The ring and the two distance pills.
   useEffect(() => {
     const clear = () => {
-      for (const ref of [ringRef, targetPillRef]) {
+      for (const ref of [ringRef, targetPillRef, pinPillRef]) {
         ref.current?.remove()
         ref.current = null
       }
@@ -231,25 +255,19 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
       ring.on('drag', move)
       ring.on('dragend', move)
       ringRef.current = ring
-      targetPillRef.current = new Marker({ element: pill(), anchor: 'bottom', offset: [0, -18] }).setLngLat(at).addTo(map)
+      targetPillRef.current = new Marker({ element: pill(), anchor: 'center' }).setLngLat(at).addTo(map)
+      pinPillRef.current = new Marker({ element: pill(), anchor: 'center' }).setLngLat(at).addTo(map)
     }
     ringRef.current.setLngLat(at)
-    // The pill sits on the ring and reads the ring's two distances, wherever the ring is.
-    targetPillRef.current?.setLngLat(at)
-    const t = targetPillRef.current?.getElement()
-    // Two lines in one pill: how far to the target, and from the target to the pin. A second
-    // pill on the dashed line ran into this one whenever the target was near the pin (part 29).
-    if (t) {
-      t.style.whiteSpace = 'pre'
-      t.style.textAlign = 'center'
-      t.style.borderRadius = '14px'
-      t.textContent = `${targetLabel(aim)}\n${restLabel(aim)}`
-    }
+    // One pill on each line, at its middle: ball to ring, and ring to pin.
+    const mid = pillPoints(ball, aim.target, { x: meta.pin_xy[0], y: meta.pin_xy[1] })
+    setPill(targetPillRef.current, lonLat(meta, mid.toTarget), targetLabel(aim))
+    setPill(pinPillRef.current, lonLat(meta, mid.toPin), restLabel(aim))
   }, [map, bundle, ball, aim, setTarget])
 
   useEffect(
     () => () => {
-      for (const ref of [ringRef, targetPillRef, caddieRef]) {
+      for (const ref of [ringRef, targetPillRef, pinPillRef, caddieRef]) {
         ref.current?.remove()
         ref.current = null
       }
