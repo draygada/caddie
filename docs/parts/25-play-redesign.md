@@ -38,6 +38,7 @@ The mark button means "my ball is where I am standing". Confirm in the Bag recor
 - The aim of a recorded shot is the grid recommendation at its start, because the player is not asked for it. Part 15 learning rules are unchanged, so a penalty shot, a shot ending on the green, or a poor fix is recorded but not learned from.
 - Score for the hole = recorded shots + penalty strokes + the player's correction, typed into the score field. Putts are added by typing the final score.
 - Undo removes the last recorded shot and leaves the one before it closed.
+- The score and shots are saved by day and hole, so a reload or a locked phone in the middle of a round loses nothing. If a round from today exists when Play is set up, the setup step says so and offers Continue and Start over. Start over sets today's scores to zero and keeps the old shots for learning, under an archived key.
 
 ## Slices
 
