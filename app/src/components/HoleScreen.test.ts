@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { testMeta } from '../lib/testBundle'
+import type { HoleId } from '../store'
 import { EMPTY_BALL_TEXT, holeLine, nextHole, panelParts } from './HoleScreen'
 
 describe('panelParts (part 21)', () => {
@@ -28,13 +29,10 @@ describe('the hole line in the panel (replaces the top bar)', () => {
 })
 
 describe('nextHole', () => {
-  it('goes 1, 2, 3, 10, 11, 12 and stops (part 31)', () => {
-    expect(nextHole(1)).toBe(2)
-    expect(nextHole(2)).toBe(3)
-    expect(nextHole(3)).toBe(10)
-    expect(nextHole(10)).toBe(11)
-    expect(nextHole(11)).toBe(12)
-    expect(nextHole(12)).toBeNull()
+  it('walks 1 to 18 and stops (part 33)', () => {
+    for (let h = 1; h < 18; h++) expect(nextHole(h as HoleId)).toBe(h + 1)
+    expect(nextHole(9)).toBe(10)
+    expect(nextHole(18)).toBeNull()
     expect(nextHole('toy')).toBeNull()
   })
 })

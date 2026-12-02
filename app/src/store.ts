@@ -17,7 +17,7 @@ import { clearAim, expectedPutts, locate, pinBearingDeg, sampleShot } from './li
 import { type LoggedShot, logKey, toObservation } from './lib/shotLog'
 import type { HoleBundle, Lie, Mode, Player, XY } from './lib/types'
 
-export type HoleId = 1 | 2 | 3 | 10 | 11 | 12 | 'toy'
+export type HoleId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 'toy'
 /** Part 21: the home page, or one of the two hole screens. Never persisted. */
 export type Screen = 'home' | 'simulate' | 'play'
 

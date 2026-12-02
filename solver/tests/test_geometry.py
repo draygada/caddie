@@ -38,7 +38,7 @@ def test_osm_has_18_holes(osm):
     assert refs == list(range(1, 19))
 
 
-@pytest.mark.parametrize("hole", [1, 2, 3, 10, 11, 12])
+@pytest.mark.parametrize("hole", list(range(1, 19)))
 def test_each_target_hole_has_a_green_near_centerline_end(osm, hole):
     [centerline] = [
         f for f in _features(osm, "golf", "hole") if int(f["properties"]["ref"]) == hole
@@ -121,7 +121,7 @@ def test_root_contract_equirectangular_formula_agrees_to_one_meter(geo_points):
 LIE_KINDS = ("tee", "fairway", "rough", "bunker", "green")
 
 
-@pytest.mark.parametrize("hole", [1, 2, 3, 10, 11, 12])
+@pytest.mark.parametrize("hole", list(range(1, 19)))
 def test_extract_hole_features_has_required_kinds(osm, hole):
     from caddie.geometry import extract_hole_features
 
@@ -139,7 +139,7 @@ def test_no_polygon_assigned_to_two_holes(osm):
     from caddie.geometry import extract_hole_features
 
     seen: dict[tuple[float, float], int] = {}
-    for hole in (1, 2, 3, 10, 11, 12):
+    for hole in range(1, 19):
         for kind in LIE_KINDS:
             for poly in extract_hole_features(osm, hole)[kind]:
                 key = tuple(round(v, 9) for v in poly.representative_point().coords[0])
@@ -534,7 +534,7 @@ def test_seal_tree_pockets_leaves_open_holes_alone():
     )
 
 
-@pytest.mark.parametrize("number", [1, 2, 3, 10, 11, 12])
+@pytest.mark.parametrize("number", list(range(1, 19)))
 def test_built_holes_have_no_playable_cell_cut_off_from_the_green(number, tmp_path):
     from scipy.ndimage import label
 
@@ -544,6 +544,10 @@ def test_built_holes_have_no_playable_cell_cut_off_from_the_green(number, tmp_pa
     regions, _ = label(hole.lie != LIE_CODE["trees"])
     green = np.unique(regions[hole.lie == LIE_CODE["green"]])
     playable = np.isin(hole.lie, [LIE_CODE[k] for k in ("tee", "fairway", "rough", "bunker")])
+    # Part 33: the cell under a named tee may stand alone in trees (hole 7's black tee);
+    # a teed shot climbs out of them (part 30).
+    for x, y in hole.tees.values():
+        playable[int(y // hole.cell_m), int(x // hole.cell_m)] = False
     assert not np.any(playable & ~np.isin(regions, green))
 
 
@@ -578,7 +582,7 @@ def test_front_three_holes_build(number, par, shape, tmp_path):
     assert (tmp_path / "holes" / f"{number}.geojson").exists()
 
 
-@pytest.mark.parametrize("number", ["1", "2", "3", "10", "11", "12"])
+@pytest.mark.parametrize("number", [str(n) for n in range(1, 19)])
 def test_cli_accepts_every_real_hole(number):
     from caddie.cli import REAL_HOLES, build_parser
 
@@ -590,3 +594,41 @@ def test_cli_all_defaults_to_every_real_hole():
     from caddie.cli import REAL_HOLES, build_parser
 
     assert build_parser().parse_args(["all"]).holes == ",".join(REAL_HOLES)
+
+
+# part 33 -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("number", "par", "shape"),
+    [
+        (4, 3, (54, 29)),
+        (5, 4, (112, 45)),
+        (6, 4, (102, 33)),
+        (7, 5, (111, 51)),
+        (8, 3, (60, 27)),
+        (9, 4, (89, 34)),
+        (13, 4, (99, 30)),
+        (14, 3, (59, 31)),
+        (15, 4, (84, 35)),
+        (16, 5, (113, 29)),
+        (17, 3, (58, 26)),
+        (18, 4, (106, 39)),
+    ],
+)
+def test_the_other_twelve_holes_build(number, par, shape, tmp_path):
+    h = _hole(number, tmp_path)
+    assert h.number == number and h.par == par
+    assert (h.rows, h.cols) == shape
+    assert h.pin_xy[1] > h.tee_xy[1] and abs(h.pin_xy[0] - h.tee_xy[0]) < 30
+    assert "black" in h.tees
+    assert (tmp_path / "holes" / f"{number}.geojson").exists()
+
+
+@pytest.mark.parametrize("number", list(range(1, 19)))
+def test_every_named_tee_sits_on_a_tee_cell(number, tmp_path):
+    from caddie.geometry import LIE_CODE
+
+    h = _hole(number, tmp_path)
+    for name, (x, y) in h.tees.items():
+        assert h.lie[int(y // h.cell_m), int(x // h.cell_m)] == LIE_CODE["tee"], name

@@ -54,7 +54,7 @@ DEFAULT_SHOTS = SOLVER_DIR / "data" / "raw" / "shots.csv"
 DEFAULT_PUTTING = SOLVER_DIR / "data" / "raw" / "putting.csv"
 DEFAULT_HOLES_DIR = SOLVER_DIR / "data" / "holes"
 DEFAULT_HANDICAP = 15  # root CLAUDE.md
-REAL_HOLES = ("1", "2", "3", "10", "11", "12")  # part 31 added 1 to 3
+REAL_HOLES = tuple(str(n) for n in range(1, 19))  # part 33: the whole course
 TOY = "toy"
 
 

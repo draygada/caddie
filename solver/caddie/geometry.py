@@ -585,6 +585,12 @@ def build_hole(
         if name:
             tees[name] = to_xy(poly.centroid.x, poly.centroid.y)
 
+    # Part 33: a tee box smaller than a cell can miss every cell centre and end up under
+    # trees. The cell under each named tee is a tee cell, so the tee always has a value.
+    lie = lie.copy()
+    for tx, ty in tees.values():
+        lie[int(ty // cell_m), int(tx // cell_m)] = LIE_CODE["tee"]
+
     assert pin_xy[1] > tee_xy[1], "pin must be up the +y axis from the tee"
     assert abs(pin_xy[0] - tee_xy[0]) < 30, "pin must sit near the +y axis"
 
