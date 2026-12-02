@@ -1,15 +1,14 @@
 /**
  * The landing zone (part 26): where the caddie's recommended shot is likely to finish, as an
- * ellipse fitted to the simulated finishes and drawn at two scales, one holding half of them
- * and one holding nine in ten. Pure TypeScript.
+ * ellipse fitted to the simulated finishes and scaled to hold half of them. Pure TypeScript.
  */
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 
 import { gridToLonLat } from './geo'
 import type { HoleBundle, Meta, XY } from './types'
 
-/** The usual pair for a spread: the likely result, and nearly all results. */
-export const ZONE_LEVELS = { inner: 0.5, outer: 0.9 }
+/** The ring holds this share of the finishes: the likely result. */
+export const ZONE_SHARE = 0.5
 
 const LIE_WATER = 6
 const LIE_OB = 7
@@ -24,9 +23,8 @@ export interface Zone {
   /** Standard deviation along the long and the short axis, metres. */
   a: number
   b: number
-  /** Scale of each ellipse, in standard deviations. */
-  inner: number
-  outer: number
+  /** Scale of the ellipse, in standard deviations. */
+  scale: number
   /** Flat indices of the water and out of bounds cells a shot finished in. */
   penalty: number[]
 }
@@ -81,21 +79,18 @@ export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[])
     theta,
     a: Math.max(Math.sqrt(mid + half), floor),
     b: Math.max(Math.sqrt(Math.max(mid - half, 0)), floor),
-    inner: 1,
-    outer: 1,
+    scale: 1,
     penalty: [...penalty].sort((p, q) => p - q),
   }
-  // Scale each ellipse to what the shots actually did, not to what a bell curve would predict.
+  // Scale the ellipse to what the shots actually did, not to what a bell curve would predict.
   const d = pts.map((p) => zoneDistance(zone, p)).sort((p, q) => p - q)
-  const scale = (share: number) => Math.max(d[Math.max(Math.ceil(share * n) - 1, 0)], 1)
-  zone.inner = scale(ZONE_LEVELS.inner)
-  zone.outer = Math.max(scale(ZONE_LEVELS.outer), zone.inner)
+  zone.scale = Math.max(d[Math.max(Math.ceil(ZONE_SHARE * n) - 1, 0)], 1)
   return zone
 }
 
-export type ZoneKind = 'inner' | 'outer' | 'penalty'
+export type ZoneKind = 'ring' | 'penalty'
 
-/** The two ellipses as polygons, and a square for every penalty cell. */
+/** The ellipse as a polygon, and a square for every penalty cell. */
 export function zoneFeatures(meta: Meta, zone: Zone | null): FeatureCollection<Polygon, { kind: ZoneKind }> {
   const features: Feature<Polygon, { kind: ZoneKind }>[] = []
   if (!zone) return { type: 'FeatureCollection', features }
@@ -105,17 +100,15 @@ export function zoneFeatures(meta: Meta, zone: Zone | null): FeatureCollection<P
   }
   const cos = Math.cos(zone.theta)
   const sin = Math.sin(zone.theta)
-  for (const kind of ['outer', 'inner'] as const) {
-    const ring: number[][] = []
-    for (let k = 0; k < RING_POINTS; k++) {
-      const t = (2 * Math.PI * k) / RING_POINTS
-      const u = zone[kind] * zone.a * Math.cos(t)
-      const v = zone[kind] * zone.b * Math.sin(t)
-      ring.push(at(zone.cx + u * cos - v * sin, zone.cy + u * sin + v * cos))
-    }
-    ring.push(ring[0])
-    features.push({ type: 'Feature', properties: { kind }, geometry: { type: 'Polygon', coordinates: [ring] } })
+  const ring: number[][] = []
+  for (let k = 0; k < RING_POINTS; k++) {
+    const t = (2 * Math.PI * k) / RING_POINTS
+    const u = zone.scale * zone.a * Math.cos(t)
+    const v = zone.scale * zone.b * Math.sin(t)
+    ring.push(at(zone.cx + u * cos - v * sin, zone.cy + u * sin + v * cos))
   }
+  ring.push(ring[0])
+  features.push({ type: 'Feature', properties: { kind: 'ring' }, geometry: { type: 'Polygon', coordinates: [ring] } })
   const m = meta.cell_m
   for (const i of zone.penalty) {
     const x = (i % meta.cols) * m

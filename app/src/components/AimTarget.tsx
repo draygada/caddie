@@ -2,7 +2,7 @@
  * The aim on the map (part 22): a ring the player can drag or place with a tap, a line from
  * the ball to it and on to the pin with both distances, and a dot for where each of 200
  * shots with the current club finishes. Replaces the fixed aim arrow and its labels.
- * Part 26 adds the landing zone: two outlines around where the caddie's shot finishes.
+ * Part 26 adds the landing zone: a ring around where the caddie's shot finishes.
  */
 import { type GeoJSONSource, type Map as MLMap, Marker } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
@@ -149,7 +149,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
     })
   }, [map, bundle, ball, aim, outcome])
 
-  // Part 26: the landing zone, two outlines around where the caddie's shot finishes. It is the
+  // Part 26: the landing zone, a ring around where the caddie's shot finishes. It is the
   // recommendation, so it does not follow the ring.
   useEffect(() => {
     if (!bundle) return
@@ -167,8 +167,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
       map.addSource(ZONE, { type: 'geojson', data })
       const fill = (kind: string, colour: string, opacity: number) =>
         map.addLayer({ id: `${ZONE}-${kind}`, type: 'fill', source: ZONE, filter: only(kind), paint: { 'fill-color': colour, 'fill-opacity': opacity } }, under())
-      fill('outer', '#ffffff', 0.12)
-      fill('inner', '#ffffff', 0.16)
+      fill('ring', '#ffffff', 0.16)
       fill('penalty', token('--color-bad'), 0.5)
       const line = (id: string, kind: string, colour: string, width: number, dash?: number[]) =>
         map.addLayer(
@@ -182,11 +181,9 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
           },
           under(),
         )
-      // A dark casing under each white line, so it holds on pale and on dark ground.
-      line('outer-casing', 'outer', dark, 3.5)
-      line('outer-line', 'outer', '#ffffff', 1.5, [2, 2.5])
-      line('inner-casing', 'inner', dark, 5)
-      line('inner-line', 'inner', '#ffffff', 2.5)
+      // A dark casing under the white line, so it holds on pale and on dark ground.
+      line('ring-casing', 'ring', dark, 5)
+      line('ring-line', 'ring', '#ffffff', 2.5)
     })
   }, [map, bundle, ball, recOutcome, zone])
 

@@ -35,7 +35,7 @@ describe('sheet details (part 25)', () => {
 })
 
 describe('landing zone legend (part 26)', () => {
-  it('says what the two lines hold', () => {
-    expect(ZONE_LEGEND).toEqual({ title: 'Landing zone', inner: 'Solid line: half of these shots finish inside', outer: 'Dashed line: nine in ten' })
+  it('says what the ring holds', () => {
+    expect(ZONE_LEGEND).toEqual({ title: 'Landing zone', ring: 'Half of these shots finish inside the ring' })
   })
 })

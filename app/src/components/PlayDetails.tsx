@@ -16,8 +16,8 @@ import { aimOffsetYd, aimText, lieLine } from './CaddiePanel'
 import { GpsStatusText } from './GpsBadge'
 import { shotLabel } from './ShotLogger'
 
-/** Part 26: what the two outlines of the landing zone hold. */
-export const ZONE_LEGEND = { title: 'Landing zone', inner: 'Solid line: half of these shots finish inside', outer: 'Dashed line: nine in ten' }
+/** Part 26: what the ring of the landing zone holds. */
+export const ZONE_LEGEND = { title: 'Landing zone', ring: 'Half of these shots finish inside the ring' }
 
 export const SCORE_RUNS = 1000
 
@@ -186,12 +186,8 @@ function WhyThisShot() {
         <div className="flex flex-col gap-1.5" data-testid="zone-legend">
           <p className="text-caption text-ink-2">{ZONE_LEGEND.title}</p>
           <p className="flex items-center gap-2 text-caption text-ink-2">
-            <span className="h-0 w-6 shrink-0 border-t-[3px] border-ink" aria-hidden="true" />
-            {ZONE_LEGEND.inner}
-          </p>
-          <p className="flex items-center gap-2 text-caption text-ink-2">
-            <span className="h-0 w-6 shrink-0 border-t-2 border-dashed border-ink" aria-hidden="true" />
-            {ZONE_LEGEND.outer}
+            <span className="h-3 w-5 shrink-0 rounded-full border-[2.5px] border-ink" aria-hidden="true" />
+            {ZONE_LEGEND.ring}
           </p>
         </div>
       )}
