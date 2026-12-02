@@ -47,7 +47,7 @@ export function teeYards(meta: Meta, tee: string): string {
 }
 
 /** The round: the only holes the app offers. */
-export const SETUP_HOLES: HoleId[] = [1, 2, 3, 10, 11, 12]
+export const SETUP_HOLES: HoleId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 
 export function teeLabel(tee: string): string {
   return tee.charAt(0).toUpperCase() + tee.slice(1)
@@ -72,6 +72,7 @@ function Choice<T extends string | number>({
   onPick,
   render,
   sub,
+  grid,
 }: {
   label: string
   options: readonly T[]
@@ -80,20 +81,23 @@ function Choice<T extends string | number>({
   render?: (v: T) => string
   /** A second, smaller line under each option. */
   sub?: (v: T) => string
+  /** Part 33: six to a row and 44 px tall, for the eighteen holes. */
+  grid?: boolean
 }) {
+  const id = `setup-${label.replace(/\s+/g, '-')}`
   return (
     <div className="flex flex-col gap-2">
-      <span className="label" id={`setup-${label}`}>
+      <span className="label" id={id}>
         {label}
       </span>
-      <div className="flex gap-2" role="radiogroup" aria-labelledby={`setup-${label}`}>
+      <div className={grid ? 'grid grid-cols-6 gap-2' : 'flex gap-2'} role="radiogroup" aria-labelledby={id}>
         {options.map((o) => (
           <button
             key={String(o)}
             type="button"
             role="radio"
             aria-checked={o === value}
-            className={`num ${SEGMENT} flex-col ${sub ? 'h-16' : ''} ${o === value ? ON : OFF}`}
+            className={`num ${SEGMENT} flex-col ${sub ? 'h-16' : ''} ${grid ? '!h-11' : ''} ${o === value ? ON : OFF}`}
             onClick={() => onPick(o)}
           >
             {render ? render(o) : String(o)}
@@ -153,7 +157,7 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
                 {blocked}
               </p>
             )}
-            <Choice label="Start at" options={SETUP_HOLES} value={hole} onPick={setHole} render={(h) => `Hole ${h}`} />
+            <Choice label="Start at hole" options={SETUP_HOLES} value={hole} onPick={setHole} grid />
             <div className="flex flex-col gap-2">
               <span className="label">Course</span>
               <div className="flex h-14 items-center justify-between rounded-lg border border-line px-4 text-body text-ink-2" data-testid="course">
