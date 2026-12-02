@@ -12,7 +12,7 @@ npm test             # vitest
 npm run build
 ```
 
-Dependencies: react, react-dom, maplibre-gl, zustand, tailwindcss. Dev: vitest, @testing-library/react, vite-plugin-pwa (part 14 only). Nothing else without saying why in the PR.
+Dependencies: react, react-dom, maplibre-gl, zustand, tailwindcss. Since part 25 also @base-ui/react, clsx and tailwind-merge, for the Play sheet's drawer. Dev: vitest, @testing-library/react, vite-plugin-pwa (part 14 only). Nothing else without saying why in the PR.
 
 ## Conventions
 
