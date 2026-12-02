@@ -12,8 +12,11 @@ describe('hole pill (part 25)', () => {
     expect(pillLine(b.meta, Object.keys(b.meta.tees)[0])).toMatch(/^\d+ yd · Par \d$/)
   })
 
-  it('steps through holes 10, 11, 12 and stops at the ends', () => {
-    expect(prevHole(10)).toBeNull()
+  it('steps back through holes 12, 11, 10, 3, 2, 1 and stops at the ends', () => {
+    expect(prevHole(1)).toBeNull()
+    expect(prevHole(2)).toBe(1)
+    expect(prevHole(3)).toBe(2)
+    expect(prevHole(10)).toBe(3)
     expect(prevHole(11)).toBe(10)
     expect(prevHole(12)).toBe(11)
     expect(nextHole(12)).toBeNull()

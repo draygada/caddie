@@ -34,7 +34,7 @@ Dependencies: react, react-dom, maplibre-gl, zustand, tailwindcss. Since part 25
 
 ```ts
 type State = {
-  hole: 10 | 11 | 12 | 'toy';
+  hole: 1 | 2 | 3 | 10 | 11 | 12 | 'toy';
   mode: 'mulligan' | 'drop' | 'replay';
   tee: string;                      // key into meta.tees, default 'black'
   player: Player | null;

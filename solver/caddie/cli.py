@@ -3,7 +3,7 @@
 Commands: fit, hole, solve, recommend, evaluate, export, all, benchmark (part 16).
 
 Paths default to the solver directory layout (``data/raw``, ``data/holes``, ``out``)
-regardless of the current working directory. ``HOLE`` is 10, 11, 12 or ``toy``; the toy
+regardless of the current working directory. ``HOLE`` is 1, 2, 3, 10, 11, 12 or ``toy``; the toy
 hole is the 10 x 10 test fixture and uses its own one-club player.
 """
 
@@ -54,7 +54,7 @@ DEFAULT_SHOTS = SOLVER_DIR / "data" / "raw" / "shots.csv"
 DEFAULT_PUTTING = SOLVER_DIR / "data" / "raw" / "putting.csv"
 DEFAULT_HOLES_DIR = SOLVER_DIR / "data" / "holes"
 DEFAULT_HANDICAP = 15  # root CLAUDE.md
-REAL_HOLES = ("10", "11", "12")
+REAL_HOLES = ("1", "2", "3", "10", "11", "12")  # part 31 added 1 to 3
 TOY = "toy"
 
 
@@ -481,7 +481,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="fit (if shots exist) + hole + solve + export for every hole and mode",
     )
     s.add_argument("--modes", default="drop,replay")
-    s.add_argument("--holes", default="10,11,12")
+    s.add_argument("--holes", default=",".join(REAL_HOLES))
     s.add_argument(
         "--player", type=Path, default=None, help="player.json to use when shots.csv has no rows"
     )

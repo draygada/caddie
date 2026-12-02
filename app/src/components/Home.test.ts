@@ -29,8 +29,8 @@ describe('home page (part 21)', () => {
 })
 
 describe('setup step (part 21)', () => {
-  it('offers holes 10, 11 and 12 only', () => {
-    expect(SETUP_HOLES).toEqual([10, 11, 12])
+  it('offers holes 1 to 3 and 10 to 12, in playing order (part 31)', () => {
+    expect(SETUP_HOLES).toEqual([1, 2, 3, 10, 11, 12])
   })
 
   it('names tees as a golfer would', () => {
