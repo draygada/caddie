@@ -1,6 +1,6 @@
 # Part 26: Landing zone
 
-Branch `part/26-landing-zone`. Scope: `app/src/lib/landingZone.ts` and its test, `app/src/lib/heatmap.ts` (the ramp is shared), `app/src/components/AimTarget.tsx`, `HoleMap.tsx`, `HoleScreen.tsx`, `PlayDetails.tsx` and their tests. Depends on parts 22 and 25.
+Branch `part/26-landing-zone`. Scope: `app/src/lib/landingZone.ts` and its test, `app/src/lib/heatmap.ts` (the ramp is shared), `app/src/store.ts` and `aimStore.test.ts`, `app/src/components/AimTarget.tsx`, `HoleMap.tsx`, `HoleScreen.tsx`, `PlayDetails.tsx` and their tests. Depends on parts 22 and 25.
 
 ## Purpose
 
@@ -8,7 +8,9 @@ On the course the player wants to see where to hope the ball finishes, not only 
 
 ## What is drawn
 
-The zone is built from the 200 simulated shots the aim already draws (part 22), so it costs no new sampling and follows the ring when the player drags it.
+The zone is the caddie's recommendation: it is built from 200 simulated shots with the recommended club and aim, and it does not move when the player drags the ring or picks another club. The point of the screen is that the caddie says where to hit for the best score, and the ring is how the player explores other options against it. While the ring is on the caddie's aim the zone costs no new sampling (they are the same 200 shots); once it is moved the zone keeps its own.
+
+While the aim is the player's own, the finish dots of part 22 are drawn for that aim, over the zone, so the player sees where their choice ends up next to where the caddie's does. With the ring on the caddie's aim there are no dots, because the zone already shows those shots.
 
 - **Which cells.** Every grid cell within one cell of where a simulated shot finished. Nothing else on the hole is coloured. A cell with no value that is not water or out of bounds (a tree cell, where a ball cannot rest) is left out.
 - **Colour: how good the spot is.** Hot is where to land. The cell's expected strokes to hole out (the value grid) is compared with the typical result of this shot, which is the median strokes to go over the simulated finishes. A cell that good or better takes the yellow stop (`--h3`); a cell one stroke or more worse takes the blue stop (`--h1`); in between it runs through teal. One stroke is the span because it is what a penalty costs. Water and out of bounds cells are always red (`--h5`). The dark blue stop is not used: over grass it reads as shadow.
@@ -21,7 +23,7 @@ The recommended club is already written on the ring's pill and in the bar (parts
 
 ## Controls
 
-The map button at the top left of Play, which showed or hid the finish dots in part 25, now shows or hides the landing zone. It starts on. The finish dots are not drawn in Play any more, because the zone shows the same shots. Simulate is unchanged: dots, no zone.
+The map button at the top left of Play, which showed or hid the finish dots in part 25, now shows or hides the landing zone. It starts on. The finish dots are drawn in Play only while the aim is the player's own (see above). Simulate is unchanged: dots, no zone.
 
 In the swiped-up sheet, under "Why this shot", a legend: the yellow to blue ramp as a bar with "Good spot" at one end and "1 stroke worse" at the other.
 
@@ -43,11 +45,12 @@ export function rampColour(t: number): RGB // the six stops, t clamped to [0, 1]
 
 1. **Zone cells.** `rampColour` and `landingZone`. Tests on the toy hole: a single finish gives its cell and the neighbours inside the grid; a cell as good as the median finish has `t` 0 and a cell a stroke or more worse has `t` 1; water and out of bounds cells are marked as penalty cells; a cell with no value is left out; the largest opacity is 0.7 and a cell with fewer finishes nearby is fainter; no finishes gives no cells.
 2. **Features.** `zoneFeatures`. Tests: one closed five-point square per cell at the cell's corners, carrying its colour and opacity.
-3. **Map and sheet.** The fill layer in `AimTarget`, the toggle in `HoleMap`, `panelParts` (`landingZone` replaces `spreadToggle`), the legend in `PlayDetails`.
+3. **Recommended outcome.** `recommendedOutcome` in the store: the 200 shots of the caddie's own club and aim, whatever the target. Tests: equal to `currentOutcome` before the target moves; unchanged after `setTarget` and `setAimClub`, while `currentOutcome` changes.
+4. **Map and sheet.** The fill layer in `AimTarget`, the toggle in `HoleMap`, `panelParts` (`landingZone` replaces `spreadToggle`), the legend in `PlayDetails`.
 
 ## Done when
 
-In Play at 375 px wide, with a ball on the hole 10 tee, a coloured patch shows around the ring and nowhere else, it moves when the ring is dragged, and the map button hides and shows it.
+In Play at 375 px wide, with a ball on the hole 10 tee, a coloured patch shows around the ring and nowhere else, it stays where it is when the ring is dragged while dots appear for the new aim, and the map button hides and shows it.
 
 ## Pitfalls
 
