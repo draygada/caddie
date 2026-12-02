@@ -544,6 +544,10 @@ def test_built_holes_have_no_playable_cell_cut_off_from_the_green(number, tmp_pa
     regions, _ = label(hole.lie != LIE_CODE["trees"])
     green = np.unique(regions[hole.lie == LIE_CODE["green"]])
     playable = np.isin(hole.lie, [LIE_CODE[k] for k in ("tee", "fairway", "rough", "bunker")])
+    # Part 33: the cell under a named tee may stand alone in trees (hole 7's black tee);
+    # a teed shot climbs out of them (part 30).
+    for x, y in hole.tees.values():
+        playable[int(y // hole.cell_m), int(x // hole.cell_m)] = False
     assert not np.any(playable & ~np.isin(regions, green))
 
 
@@ -619,3 +623,12 @@ def test_the_other_twelve_holes_build(number, par, shape, tmp_path):
     assert h.pin_xy[1] > h.tee_xy[1] and abs(h.pin_xy[0] - h.tee_xy[0]) < 30
     assert "black" in h.tees
     assert (tmp_path / "holes" / f"{number}.geojson").exists()
+
+
+@pytest.mark.parametrize("number", list(range(1, 19)))
+def test_every_named_tee_sits_on_a_tee_cell(number, tmp_path):
+    from caddie.geometry import LIE_CODE
+
+    h = _hole(number, tmp_path)
+    for name, (x, y) in h.tees.items():
+        assert h.lie[int(y // h.cell_m), int(x // h.cell_m)] == LIE_CODE["tee"], name

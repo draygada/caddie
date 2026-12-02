@@ -1,6 +1,6 @@
 # Part 33: all eighteen holes
 
-Branch `part/33-all-eighteen`. Scope: `solver/caddie/cli.py` (the hole list only), `solver/tests/test_geometry.py`, `solver/data/holes/{4..9,13..18}.geojson`, the twelve new bundles under `app/public/data/<n>/drop/`, `app/src/store.ts` (`HoleId`), `app/src/components/Home.tsx` (`SETUP_HOLES` and the hole picker layout) and their tests, `app/src/lib/loader.test.ts`. Depends on parts 08, 23, 28, 30, 31 and 32.
+Branch `part/33-all-eighteen`. Scope: `solver/caddie/cli.py` (the hole list only), `solver/caddie/geometry.py` (the tee cell rule only), `solver/tests/test_geometry.py`, `solver/data/holes/{4..9,13..18}.geojson`, the twelve new bundles under `app/public/data/<n>/drop/`, `app/src/store.ts` (`HoleId`), `app/src/components/Home.tsx` (`SETUP_HOLES` and the hole picker layout) and their tests, `app/src/lib/loader.test.ts`. Depends on parts 08, 23, 28, 30, 31 and 32.
 
 ## Purpose
 
@@ -32,6 +32,7 @@ Known gaps, stated and not fixed here:
 - **Hole 7's box named cardinal is the shortest, at 396 yards.** It is most likely mislabelled on the map. It is shipped as the map has it.
 - **Hole 5's corridor is not one polygon**, so `build_hole` uses the buffered union, as its warning says.
 - **Neighbouring polygons** are picked up where another hole runs beside this one, as on hole 1. They are real ground a ball can reach, so they stay.
+- **Hole 7's black tee box falls between cell centres**, so no cell was painted as tee and the tree pass covered the spot: the tee had no value and no pick. The rule added here: the cell under every named tee point is a tee cell, whatever was painted there. On the other seventeen holes every tee point already sits on a tee cell, so their grids do not change. On hole 7 that one tee cell stands alone inside the mapped trees, which the cut-off test now allows for a cell under a named tee only: a teed shot climbs out (part 30). Whether the real black tee plays through a gap in the trees has not been checked on the course.
 - No playable cell is cut off from the green on any of the twelve (the test of part 17 is extended to them).
 - The pin is the green centroid on every hole, not the day's pin.
 
@@ -54,7 +55,7 @@ Nothing in the data contract changes. The bundles of 1 to 3 and 10 to 12 are not
 
 ## Slices
 
-1. **Solver hole list.** Tests first: the geometry tests that run over the six shipped holes also run over all eighteen; a new test builds each of the twelve and checks par, the grid shape in the table above, the pin up the +y axis and a black tee; the CLI parser accepts every hole from 1 to 18. Then `REAL_HOLES` and the committed `data/holes/<n>.geojson`.
+1. **Solver hole list.** Tests first: the geometry tests that run over the six shipped holes also run over all eighteen; a new test builds each of the twelve and checks par, the grid shape in the table above, the pin up the +y axis and a black tee; the CLI parser accepts every hole from 1 to 18. Also: on every hole, the cell under each named tee is a tee cell (this fails on hole 7 before the rule above). Then `REAL_HOLES`, the tee cell rule in `build_hole`, and the committed `data/holes/<n>.geojson`.
 2. **Bundles.** `caddie solve <n> --mode drop --player out/player.json` and `caddie export <n> --mode drop --player out/player.json --to-app` for each of the twelve. The loader tests of part 23 run over all eighteen holes. Report the tee values and the sweep counts in the PR.
 3. **App hole list.** Tests first: `SETUP_HOLES` is 1 to 18 in order; `nextHole` walks 1 to 18 and stops; `prevHole` the reverse. Then the type and the list. The setup step lays the eighteen hole buttons out six to a row, front nine above back nine, so every button stays at least 44 px.
 
