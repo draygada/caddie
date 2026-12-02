@@ -26,7 +26,7 @@ Built and set aside, in order, each at the owner's direction or after a design c
 
 ## The number on the ring
 
-The ring's pill gains one absolute number for the aim in force, in both modes: the share of its 200 shots that finish on the fairway, or on the green when the green share is at least the fairway share. "Driver · 252 yd · fairway 50%", "8 iron · 142 yd · green 51%". It changes as the ring moves, which is what makes exploring worth it, and it lets two shots be compared, which the outlines alone do not.
+The ring's pill reads the club and its distance, "Driver · 252 yd", and under it what that leaves to the pin. It carried a fairway or green share at first ("fairway 50%"); the owner had it removed, because a low number on a shot aimed down the fairway read as a fault. Where the shots finish stays in the sheet, under "Why this shot".
 
 The ring is an aim point and goes wherever the player puts it, including past every club (a tree behind the green, the green itself from the tee). What the shot does is shown separately when the two differ: the solid aim line ends where the ball stops on that line on average, a thin line runs on from there to the ring, and the dashed line to the pin starts at the ring, so the lines always meet at the ring. The club's pill sits where the ball stops and reads that distance ("Driver · 229 yd"), with what is left to the pin from there on a second line; the separate distance pill on the dashed line is hidden in that case, because its figure would not be the length of the line it sits on. The ball stops at the ring when the ring is within reach, at the longest club's distance when it is past every club, and at a chosen club's distance when the player picked one. `Aim` carries this as `stop`, `stopM` and `restM`; `toTargetM` and `toPinM` keep their part 22 meaning, measured from the ring. Two other behaviours were tried and dropped: the pill on a far ring reading the distance to the ring ("Driver · 337 yd"), and a ring that could not leave the clubs' reach, which the owner found blocked them from aiming at the green.
 
@@ -60,7 +60,7 @@ export function recommendedAim(s): Aim | null
 export function currentAimZone(s): Zone | null   // memoised per ball cell
 
 // AimTarget.tsx
-export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string
+export function targetLabel(aim: Aim): string
 ```
 
 ## Slices
@@ -75,11 +75,10 @@ The branch history has more commits than slices, because the three earlier versi
 
 ## Done when
 
-In Play at 375 px wide, with a ball on the hole 10 tee, one white ellipse shows around the best places to aim and nowhere else, the ring's pill reads "Driver · 252 yd · fairway 50%" or the like, and after the ring is dragged the outlines stay put with a "Caddie" marker at the recommended aim.
+In Play at 375 px wide, with a ball on the hole 10 tee, one white ellipse shows around the best places to aim and nowhere else, the ring's pill reads "Driver · 252 yd" or the like, and after the ring is dragged the outlines stay put with a "Caddie" marker at the recommended aim.
 
 ## Pitfalls
 
 - `--rec` stays on at most three elements; the zone is white and dark, never `--rec`.
 - The circle is as wide as the model's indifference. With a wide spread it is wide, and that is the finding, not a bug: do not shrink it to look decisive.
 - Scoring every option runs about 370 rollouts of 200 shots. It took 30 to 170 ms in a test run; keep it to once per cell, never per GPS fix.
-- The share on the pill is from 200 draws, so it moves by a few points between nearby aims. Round it to a whole percent and do not show decimals.

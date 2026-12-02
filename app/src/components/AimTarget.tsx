@@ -21,15 +21,9 @@ import { toYards } from './CaddiePanel'
 const SOURCE = 'aim-target'
 const ZONE = 'landing-zone'
 
-/**
- * "Driver · 252 yd · fairway 50%". The share (part 26) is of the 200 shots drawn for this aim:
- * the fairway, or the green when at least as many finish there.
- */
-export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string {
-  const base = `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.stopM))} yd`
-  if (!share) return base
-  const onGreen = share.green >= share.fairway
-  return `${base} · ${onGreen ? 'green' : 'fairway'} ${Math.round(100 * (onGreen ? share.green : share.fairway))}%`
+/** "Driver · 252 yd". Where the shots finish is in the sheet ("Why this shot"), not on the pill. */
+export function targetLabel(aim: Aim): string {
+  return `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.stopM))} yd`
 }
 
 /** The label on the caddie's aim point once the player has moved away from it. */
@@ -258,9 +252,9 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
       t.style.whiteSpace = 'pre'
       t.style.textAlign = 'center'
       t.style.borderRadius = '14px'
-      t.textContent = `${targetLabel(aim, outcome?.share)}\n${restLabel(aim)}`
+      t.textContent = `${targetLabel(aim)}\n${restLabel(aim)}`
     }
-  }, [map, bundle, ball, aim, outcome, setTarget])
+  }, [map, bundle, ball, aim, setTarget])
 
   useEffect(
     () => () => {
