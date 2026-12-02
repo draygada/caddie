@@ -48,7 +48,7 @@ describe('simHit (part 29)', () => {
     expect(state().aimClub).toBeNull()
   })
 
-  it('a penalty costs two, is drawn to where the ball went in, and the next shot is from the drop', () => {
+  it('out of bounds costs two, is drawn to where the ball went out, and the next shot is from the same spot', () => {
     // Aim hard right, into the out of bounds column, until a shot goes in.
     let shot = null
     for (let seed = 1; seed < 40 && !shot; seed++) {
@@ -60,11 +60,9 @@ describe('simHit (part 29)', () => {
     if (!shot) throw new Error('no seed put the ball out of bounds')
     expect(shot.endLie).toBe(7)
     expect(simScore(state())).toBe(2)
-    expect(state().ball).not.toEqual(shot.to)
-    const b = readToyBundle()
-    const at = state().ball
-    if (!at) throw new Error('no ball')
-    expect(b.lie[Math.floor(at.y / 5) * 10 + Math.floor(at.x / 5)]).not.toBe(7)
+    // Out of bounds is stroke and distance: the next shot is from where this one was hit.
+    expect(state().ball).toEqual(TEE)
+    expect(shot.from).toEqual(TEE)
   })
 
   it('a shot that finishes on the green ends the hole with the expected putts for the distance left, and nothing more is hit', () => {

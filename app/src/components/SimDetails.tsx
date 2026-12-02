@@ -30,10 +30,9 @@ export function simShotLine(shot: SimShot, index: number): string {
 /** What the notice above the bar says when the last shot cost a penalty stroke, or null. */
 export function penaltyNotice(shot: SimShot | undefined): { title: string; message: string } | null {
   if (!shot?.penalty) return null
-  return {
-    title: shot.endLie === 6 ? 'In the water' : 'Out of bounds',
-    message: 'One penalty stroke added. Your next shot is from the drop.',
-  }
+  return shot.endLie === 6
+    ? { title: 'In the water', message: 'One penalty stroke added. Your next shot is from the drop.' }
+    : { title: 'Out of bounds', message: 'One penalty stroke added. Play again from the same spot.' }
 }
 
 /** "20 ft from the pin, 1.9 putts expected": what the green adds to the score. */

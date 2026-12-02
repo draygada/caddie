@@ -372,9 +372,11 @@ export const useStore = create<State>()(
     const [px, py] = bundle.meta.pin_xy
     const putts = shot.lie === 5 ? expectedPutts(player, Math.hypot(px - shot.x, py - shot.y)) : null
     const hit: SimShot = { from: { x: ball.x, y: ball.y }, to: { x: shot.x, y: shot.y }, club: aim.club, lie, endLie: shot.lie, penalty: shot.reward < -1 }
-    // The next shot is from where the ball plays from (the drop after a penalty), with the
-    // club and the target back in the caddie's hands.
-    set({ sim: { shots: [...s.sim.shots, hit], putts }, ball: { x: shot.next.x, y: shot.next.y }, target: null, aimClub: null })
+    // The next shot is from where the ball plays from: the drop after water, and the same spot
+    // again after out of bounds (stroke and distance). The club and the target go back to the caddie.
+    const out = hit.penalty && hit.endLie !== 6
+    const next = out ? hit.from : { x: shot.next.x, y: shot.next.y }
+    set({ sim: { shots: [...s.sim.shots, hit], putts }, ball: next, target: null, aimClub: null })
   },
   simUndo: () => {
     const { sim } = get()
