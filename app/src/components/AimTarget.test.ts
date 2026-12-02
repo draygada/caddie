@@ -56,7 +56,8 @@ describe('aimFeatures', () => {
     const fc = aimFeatures(meta, ball, far, [])
     expect(coords(fc, 'aim')).toEqual([ll(ball), ll(far.stop)])
     expect(coords(fc, 'reach')).toEqual([ll(far.stop), ll(far.target)])
-    expect(coords(fc, 'rest')).toEqual([ll(far.stop), ll(pin)])
+    // The lines meet at the ring: ball to stop, stop on to the ring, ring to the pin.
+    expect(coords(fc, 'rest')).toEqual([ll(far.target), ll(pin)])
   })
 
   it('is empty with no aim', () => {
