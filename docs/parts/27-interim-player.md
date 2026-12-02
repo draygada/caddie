@@ -1,6 +1,6 @@
 # Part 27: Interim player from the clubs measured so far
 
-Branch `part/27-interim-player`. Scope: `solver/caddie/dispersion.py` (`build_player` and a helper), `solver/tests/test_dispersion.py`. Depends on part 02. Feeds part 19, which it does not replace.
+Branch `part/27-interim-player`. Scope: `solver/caddie/dispersion.py` (`build_player` and a helper), `solver/tests/test_dispersion.py`, `solver/scripts/stmax_to_shots.py` and `solver/tests/test_stmax.py` with its fixture, `solver/data/raw/stmax/` and `solver/data/raw/shots.csv`, `app/public/data/player.json` and `app/public/data/{10,11,12}/drop/`. Depends on part 02. Feeds part 19, which it does not replace.
 
 ## Purpose
 
@@ -38,7 +38,19 @@ def build_player(shots_path, putting, handicap) -> Player         # same signatu
 
 1. **Implied driver carry.** Tests: with driver shots it is their mean; with only sw and 9i it is the mean of sw / 0.40 and 9i / 0.55; with no sampled club it raises.
 2. **Fit with clubs missing.** Tests on a synthetic CSV with only sw and 9i: the player has all twelve clubs; sw and 9i are `sampled` with `stats`; driver, 5h and 7i are not sampled, have no stats, sit at their fraction of the implied driver carry with the prior spread, and share the mean `p` of sw and 9i; rough multipliers are the defaults; the full five club CSV gives the same player as before this part.
-3. **The owner's shots.** Convert the owner's sand wedge and 9 iron sessions to `solver/data/raw/shots.csv`, fit, solve the drop bundles for holes 10, 11 and 12, and ship them with the new `player.json` in place of the sample player's (part 23). Needs the data; column names, units and the sign of offline are asked, not guessed (part 19 rule).
+3. **Converter.** `scripts/stmax_to_shots.py` maps the launch monitor export to the canonical CSV. This is part 19's converter slice done early, because the data arrived; part 19 reuses it. Test on a golden file of five rows cut from the 9 iron session.
+4. **The owner's shots.** The two sessions of 2026-11-23, saved as CSV in `solver/data/raw/stmax/` (9 iron, 50 shots; sand wedge, 40 shots), converted to `solver/data/raw/shots.csv`, fitted, and the drop bundles for holes 10, 11 and 12 solved and shipped with the new `player.json` in place of the sample player's (part 23).
+
+## The export, as found
+
+Two Numbers files, each one table: three title rows, a row of column names, a row of units, a row naming the club ("9 IRON", "SW"), one row per shot, and a last row of averages that is not a shot.
+
+- **Units.** The units row says yards for OFFLINE, CARRY, ROLL and TOTAL. Converted to metres at 0.9144.
+- **Columns used.** CARRY, TOTAL and OFFLINE. TOTAL is taken as printed; it is not always CARRY plus ROLL, because the monitor rounds each to a whole yard.
+- **Sign of OFFLINE.** Taken as negative left of the target, for a right handed player (the HAND column says R). It was not confirmed with the owner. It does not change the fit: the direction model has its mean fixed at zero and uses only the square of the angle (part 02).
+- **Lie.** Every shot is written as `mat`.
+- **Nothing is dropped.** Topped and thin shots stay in; `p` is fitted from them.
+- The sand wedge shots sit about 9 yards left of the target on average. The model has no term for a steady miss to one side, so that pull is counted as spread.
 
 ## Done when
 
