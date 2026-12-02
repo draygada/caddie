@@ -5,11 +5,11 @@ import { EMPTY_BALL_TEXT, holeLine, nextHole, panelParts } from './HoleScreen'
 
 describe('panelParts (part 21)', () => {
   it('Simulate has Play it out and nothing that needs the course', () => {
-    expect(panelParts('simulate')).toEqual({ logger: false, learn: false, playItOut: true, gps: false })
+    expect(panelParts('simulate')).toEqual({ logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false })
   })
 
   it('Play has GPS, the shot logger and the learn switch, and no Play it out', () => {
-    expect(panelParts('play')).toEqual({ logger: true, learn: true, playItOut: false, gps: true })
+    expect(panelParts('play')).toEqual({ logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true })
   })
 
   it('the empty panel never tells a Simulate user to turn on GPS', () => {
@@ -33,5 +33,12 @@ describe('nextHole', () => {
     expect(nextHole(11)).toBe(12)
     expect(nextHole(12)).toBeNull()
     expect(nextHole('toy')).toBeNull()
+  })
+})
+
+describe('spread toggle (part 25)', () => {
+  it('is offered in Play, where the dots start hidden, and not in Simulate', () => {
+    expect(panelParts('play').spreadToggle).toBe(true)
+    expect(panelParts('simulate').spreadToggle).toBe(false)
   })
 })

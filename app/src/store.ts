@@ -51,6 +51,8 @@ export interface State {
   logs: Record<string, LoggedShot[]>
   /** Part 15: plan with the player learned from the log. Persisted. */
   learn: boolean
+  /** Part 25: the player's correction to the counted score, per round key. Persisted. */
+  scoreFix: Record<string, number>
   setScreen: (s: Screen) => void
   setHole: (h: HoleId) => void
   setMode: (m: Mode) => void
@@ -72,6 +74,14 @@ export interface State {
   moveShotEnd: (key: string, index: number, p: XY) => void
   setShotClub: (club: string, now?: number) => void
   undoShot: (now?: number) => void
+  /** Part 25: the ball is where the player stands; record the finished shot that got it there. */
+  markBall: (club: string, penalty?: boolean, now?: number) => void
+  /** Part 25: remove the last recorded shot; the one before it stays finished. */
+  dropLastShot: (now?: number) => void
+  /** Part 25: set the score for the hole being played; stored as a correction to the count. */
+  setScore: (n: number, now?: number) => void
+  /** Part 25: zero today's scores; today's shots move to an archived key and are still learned from. */
+  startOver: (now?: number) => void
   clearLog: (key: string) => void
   setLearn: (on: boolean) => void
 }
@@ -92,6 +102,7 @@ export const initialState = {
   useWorker: false,
   logs: {} as Record<string, LoggedShot[]>,
   learn: false,
+  scoreFix: {} as Record<string, number>,
 }
 
 export const LOG_STORAGE_KEY = 'caddie.log'
@@ -124,6 +135,42 @@ function closed(shot: LoggedShot, here: { at: XY; acc: number; lie: Lie }, outco
   return { ...shot, end: here.at, endAcc: here.acc, endLie: outcome === 'green' ? 5 : here.lie, outcome }
 }
 
+/** Strokes the log accounts for: one per shot, two for a shot that took a penalty. */
+function countedStrokes(log: LoggedShot[]): number {
+  return log.reduce((n, shot) => n + (shot.outcome === 'penalty' ? 2 : 1), 0)
+}
+
+/** Part 25: the score for the hole being played: counted strokes plus the player's correction. */
+export function holeScore(s: Pick<State, 'logs' | 'hole' | 'scoreFix'>, now = Date.now()): number {
+  const key = logKey(now, s.hole)
+  return Math.max(0, countedStrokes(s.logs[key] ?? EMPTY_LOG) + (s.scoreFix[key] ?? 0))
+}
+
+/** "2026-11-17:" for the day of `now`: the prefix of every round key played that day. */
+function dayPrefix(now: number): string {
+  return logKey(now, '')
+}
+
+/** Part 25: true when today has a recorded shot or a typed score, on any hole. */
+export function roundToday(s: Pick<State, 'logs' | 'scoreFix'>, now = Date.now()): boolean {
+  const day = dayPrefix(now)
+  const live = (key: string) => key.startsWith(day) && !key.includes('@')
+  return Object.keys(s.logs).some((key) => live(key) && s.logs[key].length > 0) || Object.keys(s.scoreFix).some((key) => live(key) && s.scoreFix[key] !== 0)
+}
+
+/** Part 25: where the shot being marked started: the end of the last one, or the selected tee. */
+export function markStart(s: Pick<State, 'logs' | 'hole' | 'bundle' | 'tee'>, now = Date.now()): { at: XY; acc: number; lie: Lie } | null {
+  const { bundle } = s
+  if (!bundle) return null
+  const log = s.logs[logKey(now, s.hole)] ?? EMPTY_LOG
+  const last = log[log.length - 1]
+  if (last?.end) return { at: last.end, acc: last.endAcc ?? 0, lie: last.endLie ?? lieAt(bundle, last.end) }
+  // An open shot from the old Hit flow starts where it was hit.
+  if (last) return { at: last.start, acc: last.startAcc, lie: last.lie }
+  const xy = bundle.meta.tees[s.tee] ?? bundle.meta.tee_xy
+  return { at: { x: xy[0], y: xy[1] }, acc: 0, lie: 1 }
+}
+
 function sameXY(a: XY, b: readonly [number, number]): boolean {
   return a.x === b[0] && a.y === b[1]
 }
@@ -135,7 +182,8 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
   ...initialState,
-  setScreen: (screen) => set({ screen }),
+  // Part 25: on the course the caddie always plans with the shots marked there.
+  setScreen: (screen) => set(screen === 'play' ? { screen, learn: true } : { screen }),
   setHole: (hole) => set({ hole }),
   setMode: (mode) => set({ mode }),
   setTee: (tee) => {
@@ -235,6 +283,57 @@ export const useStore = create<State>()(
     }
     set({ logs: { ...logs, [key]: kept } })
   },
+  markBall: (club, penalty = false, now = Date.now()) => {
+    const s = get()
+    const here = standing(s)
+    const from = markStart(s, now)
+    if (!here || !from || !s.bundle) return
+    const key = logKey(now, s.hole)
+    const log = s.logs[key] ?? []
+    const last = log[log.length - 1]
+    const kept = last && last.end === null ? log.slice(0, -1) : log
+    // The player is not asked for an aim: take the grid's from where the shot started.
+    const rec = gridRecommendation(s.bundle, from.at, planningPlayer(s), from.lie)
+    const aimDeg = pinBearingDeg(s.bundle, from.at) + (rec?.dir_deg ?? 0)
+    const outcome: LoggedShot['outcome'] = penalty ? 'penalty' : here.lie === 5 ? 'green' : 'normal'
+    const shot: LoggedShot = {
+      start: from.at,
+      end: here.at,
+      startAcc: from.acc,
+      endAcc: here.acc,
+      lie: from.lie,
+      club,
+      aimDeg,
+      recAimDeg: aimDeg,
+      t: now,
+      outcome,
+      endLie: here.lie,
+    }
+    set({ logs: { ...s.logs, [key]: [...kept, shot] } })
+  },
+  dropLastShot: (now = Date.now()) => {
+    const { logs, hole } = get()
+    const key = logKey(now, hole)
+    const log = logs[key]
+    if (!log || log.length === 0) return
+    set({ logs: { ...logs, [key]: log.slice(0, -1) } })
+  },
+  setScore: (n, now = Date.now()) => {
+    const { logs, hole, scoreFix } = get()
+    const key = logKey(now, hole)
+    set({ scoreFix: { ...scoreFix, [key]: Math.max(0, Math.round(n)) - countedStrokes(logs[key] ?? EMPTY_LOG) } })
+  },
+  startOver: (now = Date.now()) => {
+    const { logs, scoreFix } = get()
+    const day = dayPrefix(now)
+    const live = (key: string) => key.startsWith(day) && !key.includes('@')
+    const nextLogs: Record<string, LoggedShot[]> = {}
+    for (const [key, log] of Object.entries(logs)) {
+      if (!live(key)) nextLogs[key] = log
+      else if (log.length > 0) nextLogs[`${key}@${now}`] = log
+    }
+    set({ logs: nextLogs, scoreFix: Object.fromEntries(Object.entries(scoreFix).filter(([key]) => !live(key))) })
+  },
   clearLog: (key) => {
     set({ logs: Object.fromEntries(Object.entries(get().logs).filter(([k]) => k !== key)) })
   },
@@ -245,7 +344,7 @@ export const useStore = create<State>()(
       version: 1,
       storage: createJSONStorage(logStorage),
       // Only the log and the toggle outlive the tab; player.json is never written (part 15).
-      partialize: (s) => ({ logs: s.logs, learn: s.learn }),
+      partialize: (s) => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix }),
     },
   ),
 )

@@ -136,7 +136,7 @@ body {
   right: 8px;
 }
 /* below the floating top bar (56 px plus its 8 px inset) */
-.maplibregl-ctrl-top-left {
+.maplibregl-map .maplibregl-ctrl-top-left {
   top: calc(72px + env(safe-area-inset-top));
   left: 8px;
 }
@@ -179,5 +179,83 @@ body {
 @media (max-width: 767px) {
   .maplibregl-ctrl-bottom-right {
     display: none;
+  }
+}
+
+/* part 25: Number Flow, the score's digits roll in the direction the score moved */
+@keyframes slide-in-up {
+  from {
+    transform: translateY(100%);
+    filter: blur(2px);
+  }
+  to {
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+@keyframes slide-out-up {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes slide-in-down {
+  from {
+    transform: translateY(-100%);
+    filter: blur(2px);
+  }
+  to {
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+@keyframes slide-out-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+.slide-in-up {
+  animation: slide-in-up 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slide-out-up {
+  animation: slide-out-up 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.slide-in-down {
+  animation: slide-in-down 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slide-out-down {
+  animation: slide-out-down 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-in-up,
+  .slide-out-up,
+  .slide-in-down,
+  .slide-out-down {
+    animation: none;
+  }
+}
+
+/* part 25: the loading mark breathes; the global reduced-motion rule stills it */
+@keyframes loading-mark {
+  from {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.loading-mark {
+  animation: loading-mark 900ms cubic-bezier(0.16, 1, 0.3, 1) infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-mark {
+    animation: none;
   }
 }

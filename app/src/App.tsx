@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { HoleScreen } from './components/HoleScreen'
 import { Home } from './components/Home'
+import { Loading } from './components/Loading'
 import { loadBundle, loadPlayer } from './lib/loader'
 import { prewarmTiles } from './lib/tiles'
 import { useStore } from './store'
@@ -20,6 +21,7 @@ export default function App() {
   const screen = useStore((s) => s.screen)
   const hole = useStore((s) => s.hole)
   const mode = useStore((s) => s.mode)
+  const player = useStore((s) => s.player)
   const [error, setError] = useState<string | null>(null)
   const [theme, setTheme] = useState<'light' | 'dark'>(readTheme)
 
@@ -62,6 +64,8 @@ export default function App() {
 
   // Part 21: the home page first, every time. The bundle above keeps loading behind it.
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
+  // Part 25: the mark alone until the player has loaded, so the first screen never jumps.
+  if (player === null && !error) return <Loading />
   if (screen === 'home') return <Home theme={theme} onToggleTheme={toggleTheme} error={error} />
   return <HoleScreen screen={screen} error={error} />
 }

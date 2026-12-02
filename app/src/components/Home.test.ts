@@ -5,19 +5,18 @@ import { describe, expect, it } from 'vitest'
 
 import { testBundle } from '../lib/testBundle'
 import { DATA_DIR } from '../lib/toyFiles'
-import { HOME_LOGO, HOME_TAGLINE, MODES_ON_HOME, SETUP_HOLES, startBlocked, teeLabel } from './Home'
+import { COURSE_NAME, HOME_BUTTONS, HOME_LOGO, HOME_TAGLINE, MODES_ON_HOME, teeYards, SETUP_HOLES, startBlocked, teeLabel } from './Home'
 
 describe('home page (part 21)', () => {
-  it('offers exactly the two modes, simulate first', () => {
-    expect(MODES_ON_HOME.map((m) => m.screen)).toEqual(['simulate', 'play'])
-    expect(MODES_ON_HOME.map((m) => m.title)).toEqual(['Simulate a hole', 'Play with GPS'])
+  it('offers Play course, then Simulate, then Profile', () => {
+    expect(MODES_ON_HOME.map((m) => m.screen)).toEqual(['play', 'simulate'])
+    expect(HOME_BUTTONS).toEqual(['Play course', 'Simulate', 'Profile'])
+    expect(HOME_TAGLINE).toBe('The caddie in your pocket')
   })
 
-  it('says where each mode is used and that Play asks for location', () => {
-    expect(MODES_ON_HOME[0].where).toBe('At a desk')
-    expect(MODES_ON_HOME[1].where).toBe('On the course')
-    expect(MODES_ON_HOME[1].body).toMatch(/location/)
-    expect(MODES_ON_HOME[0].body).not.toMatch(/location|GPS/)
+  it('says on the setup step that Play asks for location, and Simulate does not', () => {
+    expect(MODES_ON_HOME[0].body).toMatch(/location/)
+    expect(MODES_ON_HOME[1].body).not.toMatch(/location|GPS/)
   })
 
   it('keeps to the copy rules: no exclamation marks, no dashes as punctuation', () => {
@@ -53,5 +52,13 @@ describe('home logo (part 24)', () => {
   it('points at a file that ships in public/', () => {
     expect(HOME_LOGO).toBe('/icons/logo.png')
     expect(existsSync(join(DATA_DIR, '..', HOME_LOGO))).toBe(true)
+  })
+})
+
+describe('setup step (part 25)', () => {
+  it('names the one course and gives each tee its yardage', () => {
+    expect(COURSE_NAME).toBe('Stanford Golf Course')
+    const b = testBundle({}, { hole: 11 })
+    expect(teeYards(b.meta, 'black')).toBe(`${Math.round(45 / 0.9144)} yd`)
   })
 })

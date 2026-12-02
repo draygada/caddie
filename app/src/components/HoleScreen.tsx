@@ -10,10 +10,14 @@ import { useState } from 'react'
 import { useGps } from '../hooks/useGps'
 import type { Meta } from '../lib/types'
 import { type HoleId, type Screen, useStore } from '../store'
+import { BagScreen } from './BagScreen'
 import { CaddiePanel, distanceToPinM, toYards } from './CaddiePanel'
 import { GpsNotice, GpsStatusText } from './GpsBadge'
 import { HoleMap } from './HoleMap'
+import { HolePill } from './HolePill'
 import { teeLabel } from './Home'
+import { PlayDetails } from './PlayDetails'
+import { GpsRow, PlaySheet } from './PlaySheet'
 
 export type HoleMode = Exclude<Screen, 'home'>
 
@@ -25,12 +29,14 @@ export interface PanelParts {
   playItOut: boolean
   /** The GPS watch, the accuracy circle and the status line. */
   gps: boolean
+  /** Part 25: a map button shows or hides the shot spread, which starts hidden. */
+  spreadToggle: boolean
 }
 
 export function panelParts(screen: HoleMode): PanelParts {
   return screen === 'play'
-    ? { logger: true, learn: true, playItOut: false, gps: true }
-    : { logger: false, learn: false, playItOut: true, gps: false }
+    ? { logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true }
+    : { logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false }
 }
 
 /** What the panel says before there is a ball. */
@@ -51,6 +57,11 @@ export function nextHole(hole: HoleId): HoleId | null {
   return hole === 10 ? 11 : hole === 11 ? 12 : null
 }
 
+/** The hole before this one in the round, or null on the first. */
+export function prevHole(hole: HoleId): HoleId | null {
+  return hole === 12 ? 11 : hole === 11 ? 10 : null
+}
+
 const PLAIN_BUTTON = 'flex h-12 flex-1 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-body text-ink'
 
 export interface HoleScreenProps {
@@ -69,6 +80,7 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
   const [attempt, setAttempt] = useState(0)
   useGps(parts.gps, attempt)
   const next = nextHole(hole)
+  const [bagOpen, setBagOpen] = useState(false)
 
   const notice = (
     <>
@@ -92,6 +104,35 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
       </button>
     </div>
   )
+  // Part 25: Play is the map with a hole pill above and one thin bar below.
+  if (screen === 'play') {
+    return (
+      <div className="relative h-full bg-surface text-ink">
+        <HoleMap bundle={bundle} tee={tee} parts={parts} />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}>
+          <HolePill prev={prevHole(hole)} next={next} />
+        </div>
+        <PlaySheet
+            onMark={() => setBagOpen(true)}
+            notice={
+              <>
+                {error && (
+                  <p className="text-caption text-bad" role="alert">
+                    Hole {hole} is not ready yet.
+                  </p>
+                )}
+                <GpsRow onRetry={() => setAttempt((n) => n + 1)} />
+              </>
+            }
+          >
+            {({ open }) => <PlayDetails open={open} onEnd={() => setScreen('home')} />}
+        </PlaySheet>
+        {bagOpen && <BagScreen onClose={() => setBagOpen(false)} />}
+      </div>
+    )
+  }
+
   const panel = (
     <CaddiePanel
       parts={parts}

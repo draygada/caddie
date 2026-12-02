@@ -66,7 +66,7 @@ function pill(): HTMLDivElement {
   return el
 }
 
-export function AimTarget({ map }: { map: MLMap }) {
+export function AimTarget({ map, spread = true }: { map: MLMap; spread?: boolean }) {
   const bundle = useStore((s) => s.bundle)
   const ball = useStore((s) => s.ball)
   const aim = useStore(currentAim)
@@ -119,6 +119,15 @@ export function AimTarget({ map }: { map: MLMap }) {
       })
     })
   }, [map, bundle, ball, aim, outcome])
+
+  // Part 25: the finish dots can be hidden; the lines and the ring always show.
+  useEffect(
+    () =>
+      whenStyleReady(map, () => {
+        if (map.getLayer(`${SOURCE}-dots`)) map.setLayoutProperty(`${SOURCE}-dots`, 'visibility', spread ? 'visible' : 'none')
+      }),
+    [map, spread, bundle, ball, aim, outcome],
+  )
 
   // The ring and the two distance pills.
   useEffect(() => {
