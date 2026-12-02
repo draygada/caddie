@@ -10,9 +10,10 @@ On the course the player wants to see where to hope the ball finishes, not only 
 
 The zone is the caddie's recommendation: it is built from 200 simulated shots with the recommended club and aim, and it does not move when the player drags the ring or picks another club. The point of the screen is that the caddie says where to hit for the best score, and the ring is how the player explores other options against it. While the ring is on the caddie's aim the zone costs no new sampling (they are the same 200 shots).
 
-- **Two regions.** The inner region is the smallest patch of grid cells that holds half of the finishes; the outer region holds nine in ten. Cells are taken in order of how many finishes land in and around them (the counts spread with a Gaussian of one cell, 5 m, standard deviation, out to two cells), densest first, until the region holds its share. Half and nine in ten are the usual pair for a spread: the likely result and nearly all results.
-- **Outlines, not a wash.** Each region is drawn as a white outline with a dark casing, so it reads over grass in sunlight: the inner one solid, the outer one dashed and thinner. Inside, a faint white fill, a little stronger in the inner region. The outlines follow the 5 m cells and are not smoothed, as `docs/design.md` section 5 asks.
-- **Red is trouble only.** Water and out of bounds cells inside the outer region are filled red. Nothing else in the zone is red.
+- **Two ellipses.** An ellipse is fitted to the finishes: its centre is their mean and its shape and tilt come from their covariance, so it is long where the shots spread long. The inner ellipse is scaled to hold half of the finishes and the outer to hold nine in ten, by taking the distance (measured in the ellipse's own shape) that half, or nine in ten, of the actual finishes fall within. So the two shares are true of the shots drawn, not assumed from a bell curve. Half and nine in ten are the usual pair for a spread: the likely result and nearly all results. Each axis has a floor of half a cell (2.5 m) of standard deviation so the shape never collapses to a line.
+- **Outlines, not a wash.** Each ellipse is drawn as a white outline with a dark casing, so it reads over grass in sunlight: the inner one solid, the outer one dashed and thinner. Inside, a faint white fill, a little stronger in the inner one. This is the "dispersion as a shape" of `docs/design.md` section 2.
+- **Why an ellipse and not the cells.** Regions built cell by cell were tried first: on the hole 10 tee they came out as a jagged outline with stray islands. The ellipse gives up some truth for that: it does not bend around a bunker or a tree line the way the shots do.
+- **Red is trouble only.** A water or out of bounds cell that at least one of the shots finished in is filled red. Nothing else in the zone is red.
 - **The caddie's aim.** Once the player moves the ring or picks another club, a small marker labelled "Caddie" with the recommended club stays at the caddie's aim point, so the zone has an owner.
 - The zone sits under the aim line, the ring and the distance pills, and above the terrain outlines.
 
@@ -22,7 +23,7 @@ The ring's pill gains one absolute number for the aim in force, in both modes: t
 
 ## History
 
-Three earlier versions were built and set aside, in this order: coloured 5 m squares; a smooth blurred patch; the same patch from red to yellow. A design critique (saved under `.impeccable/critique/`) found that the patch differed from the grass beside it by 1.64 to 1 at best and 1.08 to 1 over rough, that red for "land here" collided with red for out of bounds and penalty dots, and that colouring each shot against its own typical result made a poor shot look as good as a strong one. The outlines and the number answer those three findings.
+Three earlier versions were built and set aside, in this order: coloured 5 m squares; a smooth blurred patch; the same patch from red to yellow. A design critique (saved under `.impeccable/critique/`) found that the patch differed from the grass beside it by 1.64 to 1 at best and 1.08 to 1 over rough, that red for "land here" collided with red for out of bounds and penalty dots, and that colouring each shot against its own typical result made a poor shot look as good as a strong one. The outlines and the number answer those three findings. Cell by cell regions were the first outline tried and were replaced by the ellipses (see above).
 
 ## Controls
 
@@ -35,9 +36,16 @@ In the swiped-up sheet, under "Why this shot", a legend of two lines: "Solid lin
 ```ts
 // lib/landingZone.ts (pure)
 export const ZONE_LEVELS = { inner: 0.5, outer: 0.9 }
-export interface Zone { inner: number[]; outer: number[]; penalty: number[] } // flat cell indices; inner is part of outer; penalty is the water and OB cells of outer
+export interface Zone {
+  cx: number; cy: number          // the mean finish, grid metres
+  theta: number                   // direction of the long axis, radians from +x
+  a: number; b: number            // standard deviation along the long and the short axis, metres
+  inner: number; outer: number    // scale of each ellipse, in standard deviations
+  penalty: number[]               // flat indices of water and OB cells a shot finished in
+}
 export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[]): Zone | null
-export function zoneFeatures(meta: Meta, zone: Zone): FeatureCollection // fills per cell and outline segments, `kind` in inner | outer | penalty | inner-line | outer-line
+export function zoneDistance(zone: Zone, p: XY): number // in standard deviations; inside the inner ellipse when <= zone.inner
+export function zoneFeatures(meta: Meta, zone: Zone): FeatureCollection // two polygons and the penalty squares, `kind` in inner | outer | penalty
 
 // store.ts
 export function recommendedOutcome(s): ActionOutcome | null
@@ -49,8 +57,8 @@ export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string
 
 ## Slices
 
-1. **Regions.** `landingZone`. Tests on the toy hole: no finishes gives null; the inner region holds at least half of the finishes and would not without its last cell; the outer holds nine in ten and contains the inner; a lone stray finish is left outside; water and out of bounds cells of the outer region are listed as penalty.
-2. **Features.** `zoneFeatures`. Tests: one square per cell with its kind; a lone cell has four outline segments and two cells side by side have six.
+1. **Ellipses.** `landingZone` and `zoneDistance`. Tests on the toy hole: no finishes gives null; at least half of the finishes are within the inner scale and nine in ten within the outer; shots spread along the hole give a long axis along the hole; a single finish still has a shape (the floor); water and out of bounds cells a shot finished in are listed as penalty.
+2. **Features.** `zoneFeatures`. Tests: one closed ring per ellipse whose points all sit at that ellipse's scale; one square per penalty cell.
 3. **Recommended outcome and aim.** `recommendedOutcome` and `recommendedAim` in the store. Tests: equal to the outcome and aim in force before the target moves; unchanged after `setTarget` and `setAimClub`.
 4. **Map and sheet.** The layers in `AimTarget`, the "Caddie" marker, the number on the ring's pill, the legend in `PlayDetails`. Tests on `targetLabel` and the legend copy.
 
@@ -58,11 +66,11 @@ The branch history has more commits than slices, because the three earlier versi
 
 ## Done when
 
-In Play at 375 px wide, with a ball on the hole 10 tee, two white outlines show around the caddie's landing area and nowhere else, the ring's pill reads "Driver · 252 yd · fairway 50%" or the like, and after the ring is dragged the outlines stay put with a "Caddie" marker at the recommended aim.
+In Play at 375 px wide, with a ball on the hole 10 tee, two white ellipses show around the caddie's landing area and nowhere else, the ring's pill reads "Driver · 252 yd · fairway 50%" or the like, and after the ring is dragged the outlines stay put with a "Caddie" marker at the recommended aim.
 
 ## Pitfalls
 
 - `--rec` stays on at most three elements; the zone is white and dark, never `--rec`.
-- A penalty finish is recorded where the ball went in, so water and out of bounds cells can be part of the outer region. That is wanted: it shows the trouble in reach.
-- The outer region can come in more than one piece when misses cluster (a mishit short, a tree stop). That is what the shots do; do not join the pieces.
+- A penalty finish is recorded where the ball went in, so water and out of bounds cells can be marked. That is wanted: it shows the trouble in reach.
+- A cluster of short mishits pulls the ellipse back and stretches it. That is what the shots do; do not trim them out.
 - The share on the pill is from 200 draws, so it moves by a few points between nearby aims. Round it to a whole percent and do not show decimals.
