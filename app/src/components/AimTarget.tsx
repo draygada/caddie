@@ -2,19 +2,19 @@
  * The aim on the map (part 22): a ring the player can drag or place with a tap, a line from
  * the ball to it and on to the pin with both distances, and a dot for where each of 200
  * shots with the current club finishes. Replaces the fixed aim arrow and its labels.
- * Part 26 adds the landing zone: a ring around where the caddie's shot finishes.
+ * Part 26 adds the aim zone: a circle around the best places to aim.
  */
 import { type GeoJSONSource, type Map as MLMap, Marker } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 
 import type { Aim } from '../lib/aim'
 import { gridToLonLat, lonLatToGrid } from '../lib/geo'
-import { landingZone, zoneFeatures } from '../lib/landingZone'
+import { zoneFeatures } from '../lib/landingZone'
 import { whenStyleReady } from '../lib/mapReady'
 import type { ActionOutcome } from '../lib/rollout'
 import { clubDisplayName, token } from '../lib/tokens'
 import type { Meta, XY } from '../lib/types'
-import { currentAim, currentOutcome, recommendedAim, recommendedOutcome, useStore } from '../store'
+import { currentAim, currentAimZone, currentOutcome, recommendedAim, useStore } from '../store'
 import { insideGrid } from './BallMarker'
 import { toYards } from './CaddiePanel'
 
@@ -101,7 +101,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   const ball = useStore((s) => s.ball)
   const aim = useStore(currentAim)
   const outcome = useStore(currentOutcome)
-  const recOutcome = useStore(recommendedOutcome)
+  const aimZone = useStore(currentAimZone)
   const recAim = useStore(recommendedAim)
   const setTarget = useStore((s) => s.setTarget)
   const ringRef = useRef<Marker | null>(null)
@@ -160,12 +160,11 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
     })
   }, [map, bundle, ball, aim, outcome])
 
-  // Part 26: the landing zone, a ring around where the caddie's shot finishes. It is the
-  // recommendation, so it does not follow the ring.
+  // Part 26: the aim zone, the circle around the best places to aim. It is the caddie's, so it
+  // does not follow the ring.
   useEffect(() => {
     if (!bundle) return
-    const found = zone && ball && recOutcome ? landingZone(bundle, recOutcome.finishes) : null
-    const data = zoneFeatures(bundle.meta, found)
+    const data = zoneFeatures(bundle.meta, zone && ball ? aimZone : null)
     return whenStyleReady(map, () => {
       const source = map.getSource(ZONE) as GeoJSONSource | undefined
       if (source) {
@@ -196,7 +195,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
       line('ring-casing', 'ring', dark, 5)
       line('ring-line', 'ring', '#ffffff', 2.5)
     })
-  }, [map, bundle, ball, recOutcome, zone])
+  }, [map, bundle, ball, aimZone, zone])
 
   // Part 26: once the player has moved off the caddie's aim, mark where it was.
   useEffect(() => {

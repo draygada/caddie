@@ -16,8 +16,8 @@ import { aimOffsetYd, aimText, lieLine } from './CaddiePanel'
 import { GpsStatusText } from './GpsBadge'
 import { shotLabel } from './ShotLogger'
 
-/** Part 26: what the ring of the landing zone holds. */
-export const ZONE_LEGEND = { title: 'Landing zone', ring: 'Half of these shots finish inside the ring' }
+/** Part 26: what the circle on the map means. */
+export const ZONE_LEGEND = { title: 'The circle', ring: 'Aim anywhere in it: every spot is within a tenth of a stroke of the best' }
 
 export const SCORE_RUNS = 1000
 
@@ -185,8 +185,8 @@ function WhyThisShot() {
       {segments.length > 0 && (
         <div className="flex flex-col gap-1.5" data-testid="zone-legend">
           <p className="text-caption text-ink-2">{ZONE_LEGEND.title}</p>
-          <p className="flex items-center gap-2 text-caption text-ink-2">
-            <span className="h-3 w-5 shrink-0 rounded-full border-[2.5px] border-ink" aria-hidden="true" />
+          <p className="flex items-start gap-2 text-caption text-ink-2">
+            <span className="mt-0.5 h-3 w-5 shrink-0 rounded-full border-[2.5px] border-ink" aria-hidden="true" />
             {ZONE_LEGEND.ring}
           </p>
         </div>
