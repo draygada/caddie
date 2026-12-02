@@ -16,6 +16,7 @@ import { GpsNotice, GpsStatusText } from './GpsBadge'
 import { HoleMap } from './HoleMap'
 import { HolePill } from './HolePill'
 import { teeLabel } from './Home'
+import { PlayDetails } from './PlayDetails'
 import { GpsRow, PlaySheet } from './PlaySheet'
 
 export type HoleMode = Exclude<Screen, 'home'>
@@ -124,16 +125,7 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
               </>
             }
           >
-            {() => (
-              <>
-                <p className="num text-caption text-ink-2" role="status">
-                  <GpsStatusText />
-                </p>
-                <button type="button" className={PLAIN_BUTTON.replace('flex-1 ', '')} onClick={() => setScreen('home')}>
-                  End round
-                </button>
-              </>
-            )}
+            {({ open, editing }) => <PlayDetails open={open} editing={editing} onEnd={() => setScreen('home')} />}
           </PlaySheet>
         </div>
         {bagOpen && <BagScreen onClose={() => setBagOpen(false)} />}
