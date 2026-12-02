@@ -30,7 +30,7 @@ Dependencies: numpy, scipy, shapely, pyproj, matplotlib, pytest. Add numba only 
 solver/data/raw/osm_stanford.geojson     Overpass export, relation 3570691, committed
 solver/data/raw/shots.csv                committed once collected
 solver/data/raw/putting.csv              committed
-solver/data/holes/{10,11,12}.geojson     merged OSM + hand traced, committed
+solver/data/holes/{1,2,3,10,11,12}.geojson   merged OSM + hand traced, committed
 solver/out/                              gitignored; export.py copies to ../app/public/data/
 ```
 
