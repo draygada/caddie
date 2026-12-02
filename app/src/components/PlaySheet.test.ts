@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { testBundle } from '../lib/testBundle'
 import { nextHole, prevHole } from './HoleScreen'
 import { pillLine } from './HolePill'
-import { barClub, gpsShortText, swipeResult } from './PlaySheet'
+import { barClub, gpsShortText, parseScore, SHEET_OPEN_SHARE } from './PlaySheet'
+import { digitSlots } from './ui/number-flow'
 
 describe('hole pill (part 25)', () => {
   it('shows the yardage from the selected tee and the par', () => {
@@ -36,12 +37,32 @@ describe('play bar (part 25)', () => {
     expect(barClub({ hasBall: true, onGreen: false, club: null, own: false }).value).toBe('No shot')
   })
 
-  it('opens on a swipe up, closes on a swipe down, and toggles on a tap', () => {
-    expect(swipeResult(false, -40)).toBe(true)
-    expect(swipeResult(true, 40)).toBe(false)
-    expect(swipeResult(true, -40)).toBe(true)
-    expect(swipeResult(false, 3)).toBe(true)
-    expect(swipeResult(true, -3)).toBe(false)
+  it('reads a typed score: whole strokes from 0 to 99, nothing else', () => {
+    expect(parseScore('5')).toBe(5)
+    expect(parseScore(' 12 ')).toBe(12)
+    expect(parseScore('0')).toBe(0)
+    expect(parseScore('')).toBeNull()
+    expect(parseScore('4.5')).toBeNull()
+    expect(parseScore('-1')).toBeNull()
+    expect(parseScore('100')).toBeNull()
+    expect(parseScore('five')).toBeNull()
+  })
+
+  it('opens the sheet to 72% of the screen', () => {
+    expect(SHEET_OPEN_SHARE).toBe(0.72)
+  })
+
+  it('rolls only the digits that changed, and in the direction the score moved', () => {
+    expect(digitSlots(4, 5)).toEqual([{ digit: '5', from: '4', rolls: true }])
+    expect(digitSlots(9, 10)).toEqual([
+      { digit: '1', from: '', rolls: true },
+      { digit: '0', from: '9', rolls: true },
+    ])
+    expect(digitSlots(12, 13)).toEqual([
+      { digit: '1', from: '1', rolls: false },
+      { digit: '3', from: '2', rolls: true },
+    ])
+    expect(digitSlots(7, 7)).toEqual([{ digit: '7', from: '7', rolls: false }])
   })
 
   it('says in one line that location is off and what to do instead', () => {

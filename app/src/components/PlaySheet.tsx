@@ -1,15 +1,18 @@
 /**
  * The Play panel (part 25): one thin bar over the map (the club, the score, the mark
  * button) that swipes up into a sheet. The bar is all a golfer needs between shots; the
- * sheet holds what explains the pick. `children` is the sheet body.
+ * sheet holds what explains the pick. `children` is the sheet body. The sheet is the
+ * 21st.dev drawer in `ui/drawer`: always open, resting on the bar or at 72% of the screen.
  */
-import { type PointerEvent, type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useGpsStatus } from '../hooks/useGps'
 import { lieAt } from '../lib/grid'
 import type { Lie } from '../lib/types'
 import { currentAim, holeScore, useStore } from '../store'
 import { chipText } from './AimPanel'
+import { Drawer, DrawerScrollBody, DrawerSheet } from './ui/drawer'
+import NumberFlow from './ui/number-flow'
 
 export interface BarClub {
   label: string
@@ -25,13 +28,14 @@ export function barClub(s: { hasBall: boolean; onGreen: boolean; club: string | 
   return s.own ? { label: 'Your club', value: chipText(s.club), tone: 'ink' } : { label: 'Club', value: chipText(s.club), tone: 'rec' }
 }
 
-/** A drag shorter than this is a tap. */
-export const SWIPE_MIN_PX = 24
+/** The share of the screen the sheet takes when it is swiped up. */
+export const SHEET_OPEN_SHARE = 0.72
 
-/** Whether the sheet is open after a drag of `dy` px on the handle (negative is up). */
-export function swipeResult(open: boolean, dy: number): boolean {
-  if (Math.abs(dy) < SWIPE_MIN_PX) return !open
-  return dy < 0
+/** A typed score: whole strokes from 0 to 99, or null for anything else. */
+export function parseScore(text: string): number | null {
+  const t = text.trim()
+  if (!/^\d{1,2}$/.test(t)) return null
+  return Number(t)
 }
 
 const TONE: Record<BarClub['tone'], string> = { rec: 'text-rec', ink: 'text-ink', quiet: 'text-ink-2' }
@@ -74,12 +78,46 @@ export function GpsRow({ onRetry }: { onRetry: () => void }) {
 }
 
 export interface PlaySheetProps {
-  /** Opens the Bag. */
+  /** Opens the club dialog. */
   onMark: () => void
   /** Above the bar whatever the sheet's state: a GPS problem, a hole that failed to load. */
   notice?: ReactNode
-  /** The sheet body; `editing` is true while the score is being corrected. */
-  children?: (state: { open: boolean; editing: boolean }) => ReactNode
+  /** The sheet body. */
+  children?: (state: { open: boolean }) => ReactNode
+}
+
+/** The score as a number field: Enter or leaving it saves, Escape leaves it as it was. */
+function ScoreField({ score, onDone }: { score: number; onDone: (n: number | null) => void }) {
+  const [text, setText] = useState(String(score))
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    input.current?.focus()
+    input.current?.select()
+  }, [])
+  return (
+    <input
+      ref={input}
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      enterKeyHint="done"
+      maxLength={2}
+      aria-label="Score for this hole"
+      className="num h-10 w-14 rounded-lg border border-ink bg-surface-2 text-center text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink"
+      style={{ fontSize: '24px', fontWeight: 700 }}
+      value={text}
+      onChange={(e) => setText(e.target.value.replace(/\D/g, ''))}
+      onBlur={() => onDone(parseScore(text))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          onDone(null)
+        }
+      }}
+      data-testid="score-input"
+    />
+  )
 }
 
 export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
@@ -89,9 +127,21 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
   const recommendation = useStore((s) => s.recommendation)
   const aim = useStore(currentAim)
   const score = useStore((s) => holeScore(s))
+  const setScore = useStore((s) => s.setScore)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
-  const dragFrom = useRef<number | null>(null)
+  // The lowest snap point is the bar's own height. The bar mounts in a portal, after this
+  // component, so it is held in state and not in a ref.
+  const [bar, setBar] = useState<HTMLDivElement | null>(null)
+  const [barPx, setBarPx] = useState(96)
+  useLayoutEffect(() => {
+    if (!bar || typeof ResizeObserver === 'undefined') return
+    const measure = () => setBarPx(Math.ceil(bar.getBoundingClientRect().height))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(bar)
+    return () => observer.disconnect()
+  }, [bar])
 
   const lie: Lie | null = bundle && ball ? (lieOverride ?? lieAt(bundle, ball)) : null
   const club = barClub({
@@ -101,104 +151,94 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
     own: aim?.custom ?? false,
   })
 
+  const low = `${barPx}px`
   const setSheet = (next: boolean) => {
     setOpen(next)
     if (!next) setEditing(false)
   }
-  const onDown = (e: PointerEvent<HTMLButtonElement>) => {
-    dragFrom.current = e.clientY
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId)
-    } catch {
-      /* no capture for this pointer: the drag still ends on the handle or is cancelled */
-    }
-  }
-  const onUp = (e: PointerEvent<HTMLButtonElement>) => {
-    if (dragFrom.current === null) return
-    setSheet(swipeResult(open, e.clientY - dragFrom.current))
-    dragFrom.current = null
-  }
 
   return (
-    <section
-      aria-label="Caddie"
-      className="pointer-events-auto mx-auto flex max-h-[72dvh] w-full max-w-md flex-col rounded-t-2xl border-t border-line bg-surface shadow-[0_-4px_20px_rgba(0,0,0,0.14)] md:mb-4 md:rounded-2xl md:border"
-    >
-      {notice && <div className="flex flex-col gap-2 px-4 pt-2 empty:hidden">{notice}</div>}
-      <div className="relative grid grid-cols-[1fr_auto_1fr] items-end gap-3 px-4 pt-5 pb-2" data-testid="play-bar">
-        <button
-          type="button"
-          className="absolute inset-x-0 top-0 flex h-12 touch-none items-start justify-center pt-2"
-          aria-expanded={open}
-          aria-controls="play-details"
-          onPointerDown={onDown}
-          onPointerUp={onUp}
-          onPointerCancel={() => (dragFrom.current = null)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              setSheet(!open)
-            }
-          }}
-        >
-          <span className="h-1.5 w-10 rounded-full bg-line" aria-hidden="true" />
-          <span className="sr-only">{open ? 'Show less' : 'Show more'}</span>
-        </button>
+    <Drawer snapPoints={[low, SHEET_OPEN_SHARE]} snapPoint={open ? SHEET_OPEN_SHARE : low} onSnapPointChange={(p) => setSheet(p !== low)}>
+      <DrawerSheet
+        title="Caddie"
+        height={`${SHEET_OPEN_SHARE * 100}dvh`}
+        className="rounded-t-2xl border-t border-line bg-surface text-ink shadow-[0_-4px_20px_rgba(0,0,0,0.14)]"
+      >
+        <div ref={setBar} data-sheet-bar="" className="shrink-0">
+          {notice && <div className="flex flex-col gap-2 px-4 pt-2 empty:hidden">{notice}</div>}
+          <div className="relative grid grid-cols-[1fr_auto_1fr] items-end gap-3 px-4 pt-5 pb-2" data-testid="play-bar">
+            <button
+              type="button"
+              className="absolute inset-x-0 top-0 flex h-12 items-start justify-center pt-2"
+              aria-expanded={open}
+              aria-controls="play-details"
+              onClick={() => setSheet(!open)}
+            >
+              <span className="h-1.5 w-10 rounded-full bg-line" aria-hidden="true" />
+              <span className="sr-only">{open ? 'Show less' : 'Show more'}</span>
+            </button>
 
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="label">{club.label}</span>
-          <span
-            className={`num truncate leading-none ${TONE[club.tone]}`}
-            style={{ fontSize: club.tone === 'quiet' ? 'var(--text-body)' : '28px', fontWeight: club.tone === 'quiet' ? 500 : 700, lineHeight: '32px' }}
-            data-testid="club"
-          >
-            {club.value}
-          </span>
-        </div>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="label">{club.label}</span>
+              <span
+                className={`num truncate leading-none ${TONE[club.tone]}`}
+                style={{ fontSize: club.tone === 'quiet' ? 'var(--text-body)' : '28px', fontWeight: club.tone === 'quiet' ? 500 : 700, lineHeight: '32px' }}
+                data-testid="club"
+              >
+                {club.value}
+              </span>
+            </div>
 
-        <div className="relative z-10 flex flex-col items-center gap-0.5">
-          <div className="flex items-center gap-1">
-            <span className="num text-ink" style={{ fontSize: '28px', fontWeight: 700, lineHeight: '32px' }} data-testid="score">
-              {score}
-            </span>
-            {open && (
+            <div className="relative z-10 flex flex-col items-center gap-0.5">
+              <div className="flex h-10 items-center gap-1">
+                {editing ? (
+                  <ScoreField
+                    score={score}
+                    onDone={(n) => {
+                      if (n !== null) setScore(n)
+                      setEditing(false)
+                    }}
+                  />
+                ) : (
+                  <span className="text-ink" style={{ fontSize: '28px', fontWeight: 700, lineHeight: '32px' }} data-testid="score">
+                    <NumberFlow value={score} />
+                  </span>
+                )}
+                {open && !editing && (
+                  <button
+                    type="button"
+                    className="-my-2 -mr-12 flex h-12 w-12 items-center justify-center rounded-lg text-ink-2"
+                    aria-label="Type the score"
+                    onClick={() => setEditing(true)}
+                    data-testid="score-edit"
+                  >
+                    <PencilIcon />
+                  </button>
+                )}
+              </div>
+              <span className="label">Score</span>
+            </div>
+
+            <div className="relative z-10 flex justify-end">
               <button
                 type="button"
-                className={`-my-2 -mr-12 flex h-12 w-12 items-center justify-center rounded-lg ${editing ? 'text-ink' : 'text-ink-2'}`}
-                aria-pressed={editing}
-                aria-label="Correct the score"
-                onClick={() => setEditing((v) => !v)}
+                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-surface transition-transform active:scale-95 disabled:opacity-40"
+                disabled={ball === null}
+                aria-label="Mark my ball here"
+                onClick={onMark}
+                data-testid="mark"
               >
-                <PencilIcon />
+                <MarkIcon />
               </button>
-            )}
+            </div>
           </div>
-          <span className="label">Score</span>
+          {!open && <div className="safe-bottom" />}
         </div>
 
-        <div className="relative z-10 flex justify-end">
-          <button
-            type="button"
-            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-surface transition-transform active:scale-95 disabled:opacity-40"
-            disabled={ball === null}
-            aria-label="Mark my ball here"
-            onClick={onMark}
-            data-testid="mark"
-          >
-            <MarkIcon />
-          </button>
-        </div>
-      </div>
-
-      <div
-        id="play-details"
-        className={`play-details grid min-h-0 ${open ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}
-      >
-        <div className="min-h-0 overflow-y-auto overscroll-contain">
-          <div className="flex flex-col gap-5 px-4 pt-3 pb-2">{children?.({ open, editing })}</div>
-        </div>
-      </div>
-      <div className="safe-bottom" />
-    </section>
+        <DrawerScrollBody id="play-details" {...(open ? {} : { inert: '' })}>
+          <div className="safe-bottom flex flex-col gap-5 px-4 pt-3">{children?.({ open })}</div>
+        </DrawerScrollBody>
+      </DrawerSheet>
+    </Drawer>
   )
 }

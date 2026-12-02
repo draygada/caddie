@@ -113,8 +113,7 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
           style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}>
           <HolePill prev={prevHole(hole)} next={next} />
         </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
-          <PlaySheet
+        <PlaySheet
             onMark={() => setBagOpen(true)}
             notice={
               <>
@@ -127,9 +126,8 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
               </>
             }
           >
-            {({ open, editing }) => <PlayDetails open={open} editing={editing} onEnd={() => setScreen('home')} />}
-          </PlaySheet>
-        </div>
+            {({ open }) => <PlayDetails open={open} onEnd={() => setScreen('home')} />}
+        </PlaySheet>
         {bagOpen && <BagScreen onClose={() => setBagOpen(false)} />}
       </div>
     )

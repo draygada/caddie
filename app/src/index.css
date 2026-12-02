@@ -182,15 +182,61 @@ body {
   }
 }
 
-/* part 25: the Play sheet opens by growing its row, so the content sets the height */
-.play-details {
-  transition:
-    grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1),
-    visibility 260ms;
+/* part 25: Number Flow, the score's digits roll in the direction the score moved */
+@keyframes slide-in-up {
+  from {
+    transform: translateY(100%);
+    filter: blur(2px);
+  }
+  to {
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+@keyframes slide-out-up {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes slide-in-down {
+  from {
+    transform: translateY(-100%);
+    filter: blur(2px);
+  }
+  to {
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+@keyframes slide-out-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+.slide-in-up {
+  animation: slide-in-up 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slide-out-up {
+  animation: slide-out-up 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.slide-in-down {
+  animation: slide-in-down 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slide-out-down {
+  animation: slide-out-down 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .play-details {
-    transition: none;
+  .slide-in-up,
+  .slide-out-up,
+  .slide-in-down,
+  .slide-out-down {
+    animation: none;
   }
 }
 

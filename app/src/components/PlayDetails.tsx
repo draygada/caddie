@@ -1,9 +1,9 @@
 /**
- * The body of the Play sheet (part 25): the score stepper while the score is being
- * corrected, the simulated scores for the hole from here, why the caddie picked this shot,
+ * The body of the Play sheet (part 25): the simulated scores for the hole from here, why the caddie picked this shot,
  * and the round's housekeeping. Nothing here is needed to hit the next shot.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { lieAt } from '../lib/grid'
 import type { FinishKind } from '../lib/rollout'
@@ -56,41 +56,20 @@ export function shareSegments(share: Record<FinishKind, number>): ShareSegment[]
     .sort((a, b) => b.percent - a.percent)
 }
 
-const STEP = 'flex h-14 w-14 items-center justify-center rounded-xl border border-line bg-surface-2 text-ink disabled:opacity-40'
 const PLAIN = 'flex h-12 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-body text-ink'
 
-function ScoreEditor() {
-  const score = useStore((s) => holeScore(s))
+/** The last recorded shot and a way to take it back; nothing until a shot is recorded. */
+function UndoRow() {
   const log = useStore((s) => activeLog(s))
-  const setScore = useStore((s) => s.setScore)
   const dropLastShot = useStore((s) => s.dropLastShot)
   const last = log[log.length - 1]
+  if (!last) return null
   return (
-    <div className="flex flex-col gap-3" data-testid="score-editor">
-      <div className="flex items-center justify-center gap-4">
-        <button type="button" className={STEP} aria-label="One stroke fewer" disabled={score === 0} onClick={() => setScore(score - 1)}>
-          <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-            <path d="M5 12h14" />
-          </svg>
-        </button>
-        <span className="num w-16 text-center text-ink" style={{ fontSize: 'var(--text-hero)', fontWeight: 700, lineHeight: 1 }} aria-live="polite">
-          {score}
-        </span>
-        <button type="button" className={STEP} aria-label="One stroke more" onClick={() => setScore(score + 1)}>
-          <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-            <path d="M5 12h14M12 5v14" />
-          </svg>
-        </button>
-      </div>
-      <p className="text-center text-caption text-ink-2">Add your putts here. Shots you mark are counted for you.</p>
-      {last && (
-        <div className="flex items-center justify-between gap-3">
-          <span className="num min-w-0 truncate text-caption text-ink-2">{shotLabel(last, log.length - 1)}</span>
-          <button type="button" className={`${PLAIN} shrink-0 text-caption font-medium`} onClick={() => dropLastShot()}>
-            Undo last shot
-          </button>
-        </div>
-      )}
+    <div className="flex items-center justify-between gap-3" data-testid="undo-row">
+      <span className="num min-w-0 truncate text-caption text-ink-2">{shotLabel(last, log.length - 1)}</span>
+      <button type="button" className={`${PLAIN} shrink-0 text-caption font-medium`} onClick={() => dropLastShot()}>
+        Undo last shot
+      </button>
     </div>
   )
 }
@@ -223,7 +202,8 @@ function EndRoundDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () =
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onStay])
-  return (
+  // In the body: the sheet it is opened from is transformed, which would trap a fixed box.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" onClick={onStay}>
       <div
         role="alertdialog"
@@ -250,17 +230,18 @@ function EndRoundDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () =
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
-export function PlayDetails({ open, editing, onEnd }: { open: boolean; editing: boolean; onEnd: () => void }) {
+export function PlayDetails({ open, onEnd }: { open: boolean; onEnd: () => void }) {
   const [asking, setAsking] = useState(false)
   return (
     <>
-      {editing && <ScoreEditor />}
       <FromHere open={open} />
       <WhyThisShot />
+      <UndoRow />
       <section aria-label="Round" className="flex flex-col gap-2 border-t border-line pt-4">
         <button type="button" className="flex h-14 items-center justify-center rounded-lg bg-bad px-3 text-body font-semibold text-white" onClick={() => setAsking(true)} data-testid="end-round">
           End round

@@ -49,7 +49,8 @@ function isPhone(): boolean {
 function sheetHeightPx(): number {
   if (typeof document === 'undefined') return SHEET_PADDING_PX
   let h = 0
-  for (const el of document.querySelectorAll('section[aria-label="Caddie"]')) h = Math.max(h, el.getBoundingClientRect().height)
+  // Part 25: in Play the sheet is a drawer taller than what shows; its bar is what covers the map.
+  for (const el of document.querySelectorAll('[data-sheet-bar], section[aria-label="Caddie"]')) h = Math.max(h, el.getBoundingClientRect().height)
   // Never give the sheet more than half the screen: past that the hole would be a thumbnail.
   return h > 0 ? Math.min(h + FIT_PADDING_PX, window.innerHeight * MAX_SHEET_SHARE) : SHEET_PADDING_PX
 }
