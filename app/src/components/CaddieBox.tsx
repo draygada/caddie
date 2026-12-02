@@ -8,15 +8,15 @@ import { recommendedAim, useStore } from '../store'
 import { toYards } from './CaddiePanel'
 
 export interface CaddieBoxLines {
-  label: string
   club: string
-  distance: string
+  /** "Caddie pick · 229 yd": whose pick it is and how far to the middle of its zone. */
+  note: string
 }
 
-/** The three lines. Without a shot to recommend they still fill the space, so the bar keeps its shape. */
+/** The two lines. Without a shot to recommend they still fill the space, so the bar keeps its shape. */
 export function caddieBoxLines(aim: Aim | null): CaddieBoxLines {
-  if (!aim) return { label: 'Caddie', club: 'No pick yet', distance: '' }
-  return { label: 'Caddie', club: clubDisplayName(aim.club), distance: `${Math.round(toYards(aim.stopM))} yd to zone` }
+  if (!aim) return { club: 'No pick yet', note: 'Caddie pick' }
+  return { club: clubDisplayName(aim.club), note: `Caddie pick · ${Math.round(toYards(aim.stopM))} yd` }
 }
 
 export function CaddieBox() {
@@ -28,11 +28,10 @@ export function CaddieBox() {
       aria-label="Caddie's recommendation"
       aria-live="polite"
       data-testid="caddie-box"
-      className="flex min-w-0 flex-1 flex-col justify-center self-stretch border-l border-line py-1 pl-3 pr-3 leading-tight"
+      className="flex min-w-0 flex-1 flex-col justify-center self-stretch border-l border-line pl-3 pr-3 leading-tight"
     >
-      <span className="label">{lines.label}</span>
-      <span className={`truncate text-body font-semibold ${lines.distance ? 'text-ink' : 'text-ink-2'}`}>{lines.club}</span>
-      {lines.distance && <span className="num truncate text-caption text-ink-2">{lines.distance}</span>}
+      <span className={`truncate text-body font-semibold ${aim && hasBall ? 'text-ink' : 'text-ink-2'}`}>{lines.club}</span>
+      <span className="num truncate text-caption text-ink-2">{lines.note}</span>
     </section>
   )
 }
