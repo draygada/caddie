@@ -1,5 +1,5 @@
 /**
- * The caddie box (part 26): a small card at the top left of the Play map that says what the
+ * The caddie's pick (part 26): the right half of the top bar on the Play map. It says what the
  * caddie recommends from here, whatever the player has done with the ring. Not a button.
  */
 import type { Aim } from '../lib/aim'
@@ -13,26 +13,26 @@ export interface CaddieBoxLines {
   distance: string
 }
 
-/** The three lines of the box, or null when there is no shot to recommend. */
-export function caddieBoxLines(aim: Aim | null): CaddieBoxLines | null {
-  if (!aim) return null
+/** The three lines. Without a shot to recommend they still fill the space, so the bar keeps its shape. */
+export function caddieBoxLines(aim: Aim | null): CaddieBoxLines {
+  if (!aim) return { label: 'Caddie', club: 'No pick yet', distance: '' }
   return { label: 'Caddie', club: clubDisplayName(aim.club), distance: `${Math.round(toYards(aim.stopM))} yd to zone` }
 }
 
 export function CaddieBox() {
-  const lines = caddieBoxLines(useStore(recommendedAim))
+  const aim = useStore(recommendedAim)
   const hasBall = useStore((s) => s.ball !== null)
-  if (!lines || !hasBall) return null
+  const lines = caddieBoxLines(hasBall ? aim : null)
   return (
     <section
       aria-label="Caddie's recommendation"
+      aria-live="polite"
       data-testid="caddie-box"
-      className="pointer-events-none absolute left-2 z-10 flex max-w-[46vw] flex-col rounded-xl bg-surface-2 px-3 py-2 text-ink shadow-[0_1px_2px_rgba(0,0,0,0.2),0_4px_12px_rgba(0,0,0,0.12)]"
-      style={{ top: 'calc(env(safe-area-inset-top) + 72px)' }}
+      className="flex min-w-0 flex-1 flex-col justify-center self-stretch border-l border-line py-1 pl-3 pr-3 leading-tight"
     >
       <span className="label">{lines.label}</span>
-      <span className="truncate text-body font-semibold leading-tight">{lines.club}</span>
-      <span className="num text-caption text-ink-2">{lines.distance}</span>
+      <span className={`truncate text-body font-semibold ${lines.distance ? 'text-ink' : 'text-ink-2'}`}>{lines.club}</span>
+      {lines.distance && <span className="num truncate text-caption text-ink-2">{lines.distance}</span>}
     </section>
   )
 }
