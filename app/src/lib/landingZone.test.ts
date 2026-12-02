@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { lonLatToGrid } from './geo'
-import { landingZone, ZONE_LEVELS, zoneDistance, zoneFeatures } from './landingZone'
+import { landingZone, ZONE_SHARE, zoneDistance, zoneFeatures } from './landingZone'
 import { readToyBundle } from './toyFiles'
 
 const b = readToyBundle()
@@ -22,19 +22,16 @@ describe('landingZone', () => {
     expect(landingZone(b, [{ x: -40, y: 900 }])).toBeNull()
   })
 
-  it('the levels are half and nine in ten', () => {
-    expect(ZONE_LEVELS).toEqual({ inner: 0.5, outer: 0.9 })
+  it('the ring holds half of the finishes', () => {
+    expect(ZONE_SHARE).toBe(0.5)
   })
 
-  it('half of the finishes are inside the inner ellipse and nine in ten inside the outer', () => {
+  it('half of the finishes are inside the ring', () => {
     const zone = landingZone(b, shots)
     if (!zone) throw new Error('no zone')
-    const inside = (scale: number) => shots.filter((p) => zoneDistance(zone, p) <= scale + 1e-9).length
-    expect(inside(zone.inner)).toBe(10)
-    expect(inside(zone.outer)).toBe(18)
-    expect(zone.outer).toBeGreaterThan(zone.inner)
-    // The stray is one of the two left outside.
-    expect(zoneDistance(zone, shots[19])).toBeGreaterThan(zone.outer)
+    expect(shots.filter((p) => zoneDistance(zone, p) <= zone.scale + 1e-9)).toHaveLength(10)
+    // The stray is well outside.
+    expect(zoneDistance(zone, shots[19])).toBeGreaterThan(zone.scale)
   })
 
   it('is centred on the mean finish and long where the shots spread long', () => {
@@ -69,15 +66,13 @@ describe('zoneFeatures', () => {
   const fc = zoneFeatures(b.meta, zone)
   const kinds = (kind: string) => fc.features.filter((f) => f.properties.kind === kind)
 
-  it('is one closed ring per ellipse, every point at that ellipse\'s scale', () => {
-    for (const kind of ['inner', 'outer'] as const) {
-      const [f] = kinds(kind)
-      expect(kinds(kind)).toHaveLength(1)
-      const ring = f.geometry.coordinates[0]
-      expect(ring.length).toBeGreaterThanOrEqual(49)
-      expect(ring[0]).toEqual(ring[ring.length - 1])
-      for (const [lon, lat] of ring) expect(zoneDistance(zone, lonLatToGrid(b.meta, lon, lat))).toBeCloseTo(zone[kind], 3)
-    }
+  it('is one closed ring, every point at the ellipse\'s scale, and nothing for an outer ring', () => {
+    expect(kinds('ring')).toHaveLength(1)
+    expect(kinds('outer')).toHaveLength(0)
+    const ring = kinds('ring')[0].geometry.coordinates[0]
+    expect(ring.length).toBeGreaterThanOrEqual(49)
+    expect(ring[0]).toEqual(ring[ring.length - 1])
+    for (const [lon, lat] of ring) expect(zoneDistance(zone, lonLatToGrid(b.meta, lon, lat))).toBeCloseTo(zone.scale, 3)
   })
 
   it('is one square per penalty cell', () => {

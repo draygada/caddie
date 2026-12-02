@@ -83,9 +83,10 @@ export function resolveAim(
   const club = chosen ?? clubForDistance(player, lie, dragged)
   // Part 26: the ring is where the ball stops on average, so it cannot sit where no club
   // reaches. A chosen club puts it at that club's distance; otherwise it stays within the
-  // shortest and the longest club the player may hit from here.
+  // longest club the player may hit from here. There is no floor: a short target is left
+  // alone, since any club can be hit softer and the green must stay reachable up close.
   const reach = allowedClubs(player, lie).map((id) => meanTotalM(player, id, lie))
-  const toTargetM = chosen ? meanTotalM(player, chosen, lie) : Math.min(Math.max(dragged, Math.min(...reach)), Math.max(...reach))
+  const toTargetM = chosen ? meanTotalM(player, chosen, lie) : Math.min(dragged, Math.max(...reach))
   const share = dragged > 0 ? toTargetM / dragged : 1
   const at = share === 1 ? { x: target.x, y: target.y } : { x: ball.x + (target.x - ball.x) * share, y: ball.y + (target.y - ball.y) * share }
   return { club, dir_deg, target: at, toTargetM, toPinM: Math.hypot(px - at.x, py - at.y), custom: true }

@@ -87,11 +87,11 @@ describe('resolveAim', () => {
     expect(side.dir_deg).toBeCloseTo((Math.atan2(300, 400) * 180) / Math.PI, 9)
   })
 
-  it('a target closer than the shortest club is pushed out to it', () => {
+  it('a target closer than the shortest club stays where it was put: a player can always hit it softer', () => {
     const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 30 }, null)
     expect(a.club).toBe('sw')
-    expect(a.toTargetM).toBeCloseTo(87, 9)
-    expect(a.target.y).toBeCloseTo(107, 9)
+    expect(a.toTargetM).toBeCloseTo(10, 9)
+    expect(a.target).toEqual({ x: 50, y: 30 })
   })
 
   it('with a chosen club the ring sits at that club\'s distance along the dragged line', () => {
