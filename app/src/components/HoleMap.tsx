@@ -23,6 +23,7 @@ import { BallMarker } from './BallMarker'
 import { GpsLayer } from './GpsBadge'
 import { PlayItOutLayer } from './PlayItOut'
 import { ShotLogLayer } from './ShotLogger'
+import { SimTrail } from './SimTrail'
 
 import { frameZoom, gridToLonLat, holeFrame } from '../lib/geo'
 import { whenStyleReady } from '../lib/mapReady'
@@ -190,7 +191,7 @@ export interface HoleMapProps {
   bundle: HoleBundle | null
   tee: string
   /** Part 21: which layers this mode carries. */
-  parts?: { logger: boolean; playItOut: boolean; gps: boolean; spreadToggle?: boolean; landingZone?: boolean }
+  parts?: { logger: boolean; playItOut: boolean; gps: boolean; spreadToggle?: boolean; landingZone?: boolean; simTrail?: boolean }
 }
 
 const ALL_PARTS = { logger: true, playItOut: true, gps: true }
@@ -299,6 +300,7 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
       {map && <AimTarget map={map} spread={spread} zone={!!parts.landingZone} />}
       {map && parts.playItOut && <PlayItOutLayer map={map} />}
       {map && parts.logger && <ShotLogLayer map={map} />}
+      {map && parts.simTrail && <SimTrail map={map} />}
       {map && parts.gps && <GpsLayer map={map} />}
       {/* Part 26: in Play the top bar spans the screen, so the buttons sit under it. */}
       <div

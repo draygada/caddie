@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+
+import { testMeta } from '../lib/testBundle'
+import { gridToLonLat } from '../lib/geo'
+import { pickerRows } from './ClubPicker'
+import { puttLine, simShotLine } from './SimDetails'
+import { simTrailFeatures } from './SimTrail'
+
+const shot = { from: { x: 20, y: 5 }, to: { x: 24, y: 205 }, club: 'driver', lie: 1 as const, endLie: 3 as const, penalty: false }
+
+describe('the shots taken (part 29)', () => {
+  it('reads the number, the club, how far it went and where it finished', () => {
+    // 200.04 m is 219 yards.
+    expect(simShotLine(shot, 0)).toBe('1. Driver, 219 yd, rough')
+    expect(simShotLine({ ...shot, club: 'sw30', endLie: 5 }, 2)).toBe('3. SW 30, 219 yd, green')
+  })
+
+  it('says so when it cost a penalty stroke', () => {
+    expect(simShotLine({ ...shot, endLie: 6, penalty: true }, 1)).toBe('2. Driver, 219 yd, water, penalty')
+    expect(simShotLine({ ...shot, endLie: 7, penalty: true }, 1)).toBe('2. Driver, 219 yd, out of bounds, penalty')
+  })
+})
+
+describe('the trail on the map (part 29)', () => {
+  it('is one line per shot from where it was hit to where it came to rest, flagged when a penalty', () => {
+    const meta = testMeta()
+    const fc = simTrailFeatures(meta, [shot, { ...shot, from: shot.to, to: { x: 40, y: 300 }, penalty: true }])
+    expect(fc.features).toHaveLength(2)
+    const ll = (p: { x: number; y: number }) => {
+      const { lon, lat } = gridToLonLat(meta, p)
+      return [lon, lat]
+    }
+    expect(fc.features[0].geometry.coordinates).toEqual([ll(shot.from), ll(shot.to)])
+    expect(fc.features.map((f) => f.properties.penalty)).toEqual([false, true])
+    expect(simTrailFeatures(meta, []).features).toEqual([])
+  })
+})
+
+describe('the club picker (part 29)', () => {
+  const player = { club_order: ['driver', '3w', '5h', '7i', '9i', 'pw', 'sw', 'sw50'] }
+  it('lists the clubs for the lie in the three rows, the driver only on the tee', () => {
+    expect(pickerRows(player as never, 1)).toEqual([
+      { label: 'Woods', clubs: ['driver', '3w', '5h'] },
+      { label: 'Irons', clubs: ['7i', '9i'] },
+      { label: 'Wedges', clubs: ['pw', 'sw', 'sw50'] },
+    ])
+    expect(pickerRows(player as never, 2)[0]).toEqual({ label: 'Woods', clubs: ['3w', '5h'] })
+  })
+})
+
+describe('puttLine', () => {
+  it('says how far the ball is from the pin in feet and the putts expected from there', () => {
+    expect(puttLine(6.096, 1.87)).toBe('20 ft from the pin, 1.9 putts expected')
+    expect(puttLine(0.3, 1)).toBe('1 ft from the pin, 1.0 putts expected')
+  })
+})

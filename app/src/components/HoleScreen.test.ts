@@ -5,11 +5,11 @@ import { EMPTY_BALL_TEXT, holeLine, nextHole, panelParts } from './HoleScreen'
 
 describe('panelParts (part 21)', () => {
   it('Simulate has Play it out and nothing that needs the course', () => {
-    expect(panelParts('simulate')).toEqual({ logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false, landingZone: false })
+    expect(panelParts('simulate')).toEqual({ logger: false, learn: false, playItOut: false, gps: false, spreadToggle: true, landingZone: true, simTrail: true })
   })
 
   it('Play has GPS, the shot logger and the learn switch, and no Play it out', () => {
-    expect(panelParts('play')).toEqual({ logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true, landingZone: true })
+    expect(panelParts('play')).toEqual({ logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true, landingZone: true, simTrail: false })
   })
 
   it('the empty panel never tells a Simulate user to turn on GPS', () => {
@@ -39,13 +39,14 @@ describe('nextHole', () => {
 describe('landing zone (part 26)', () => {
   it('is drawn in Play and not in Simulate, which keeps the finish dots', () => {
     expect(panelParts('play').landingZone).toBe(true)
-    expect(panelParts('simulate').landingZone).toBe(false)
+    // Part 29: Simulate is the Play screen, so it has the circle too.
+    expect(panelParts('simulate').landingZone).toBe(true)
   })
 })
 
 describe('spread toggle (part 25)', () => {
   it('is offered in Play, where the dots start hidden, and not in Simulate', () => {
     expect(panelParts('play').spreadToggle).toBe(true)
-    expect(panelParts('simulate').spreadToggle).toBe(false)
+    expect(panelParts('simulate').spreadToggle).toBe(true)
   })
 })

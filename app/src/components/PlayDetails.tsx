@@ -59,7 +59,7 @@ export function shareSegments(share: Record<FinishKind, number>): ShareSegment[]
     .sort((a, b) => b.percent - a.percent)
 }
 
-const PLAIN = 'flex h-12 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-body text-ink'
+export const PLAIN = 'flex h-12 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-body text-ink'
 
 /** The last recorded shot and a way to take it back; nothing until a shot is recorded. */
 function UndoRow() {
@@ -78,7 +78,7 @@ function UndoRow() {
 }
 
 /** The simulated hole scores from here and their mean. Runs only while the sheet is open. */
-function FromHere({ open }: { open: boolean }) {
+export function FromHere({ open, taken: takenProp }: { open: boolean; taken?: number }) {
   const bundle = useStore((s) => s.bundle)
   const player = useStore((s) => s.player)
   const ball = useStore((s) => s.ball)
@@ -87,7 +87,9 @@ function FromHere({ open }: { open: boolean }) {
   const recommendation = useStore((s) => s.recommendation)
   const aim = useStore(currentAim)
   const outcome = useStore(currentOutcome)
-  const taken = useStore((s) => holeScore(s))
+  // Strokes already taken: the marked shots in Play, or what Simulate passes in (part 29).
+  const marked = useStore((s) => holeScore(s))
+  const taken = takenProp ?? marked
 
   const lie: Lie | null = bundle && ball ? (lieOverride ?? lieAt(bundle, ball)) : null
   const club = aim?.club ?? null
@@ -137,7 +139,7 @@ function FromHere({ open }: { open: boolean }) {
   )
 }
 
-function WhyThisShot() {
+export function WhyThisShot() {
   const bundle = useStore((s) => s.bundle)
   const player = useStore((s) => s.player)
   const ball = useStore((s) => s.ball)

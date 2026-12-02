@@ -21,11 +21,18 @@ export interface BarClub {
   tone: 'rec' | 'ink' | 'quiet'
 }
 
-export function barClub(s: { hasBall: boolean; onGreen: boolean; club: string | null; own: boolean }): BarClub {
+export function barClub(s: { hasBall: boolean; onGreen: boolean; club: string | null; own: boolean; putts?: number | null }): BarClub {
+  // Part 29: in Simulate a shot onto the green ends the hole, with the expected putts.
+  if (s.putts != null) return { label: 'On the green', value: `${s.putts.toFixed(1)} putts`, tone: 'ink' }
   if (!s.hasBall) return { label: 'Club', value: 'Finding you', tone: 'quiet' }
   if (s.onGreen) return { label: 'On the green', value: 'Putt', tone: 'ink' }
   if (!s.club) return { label: 'Club', value: 'No shot', tone: 'quiet' }
   return s.own ? { label: 'Your club', value: chipText(s.club), tone: 'ink' } : { label: 'Club', value: chipText(s.club), tone: 'rec' }
+}
+
+/** Part 29: what the right button says in Simulate. */
+export function simActionLabel(done: boolean, hasNext: boolean): string {
+  return !done ? 'Hit' : hasNext ? 'Next hole' : 'Again'
 }
 
 /** The share of the screen the sheet takes when it is swiped up. */
@@ -84,6 +91,11 @@ export interface PlaySheetProps {
   notice?: ReactNode
   /** The sheet body. */
   children?: (state: { open: boolean }) => ReactNode
+  /**
+   * Part 29: Simulate. The score is the simulated one and is not typed, the club opens the
+   * club picker, and the right button hits a shot (or starts again once holed out).
+   */
+  sim?: { score: number; putts: number | null; hasNext: boolean; onClub: () => void; onAction: () => void }
 }
 
 /** The score as a number field: Enter or leaving it saves, Escape leaves it as it was. */
@@ -120,13 +132,14 @@ function ScoreField({ score, onDone }: { score: number; onDone: (n: number | nul
   )
 }
 
-export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
+export function PlaySheet({ onMark, notice, children, sim }: PlaySheetProps) {
   const bundle = useStore((s) => s.bundle)
   const ball = useStore((s) => s.ball)
   const lieOverride = useStore((s) => s.lieOverride)
   const recommendation = useStore((s) => s.recommendation)
   const aim = useStore(currentAim)
-  const score = useStore((s) => holeScore(s))
+  const marked = useStore((s) => holeScore(s))
+  const score = sim ? sim.score : marked
   const setScore = useStore((s) => s.setScore)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -149,6 +162,7 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
     onGreen: lie === 5,
     club: aim?.club ?? recommendation?.club ?? null,
     own: aim?.custom ?? false,
+    putts: sim?.putts ?? null,
   })
 
   const low = `${barPx}px`
@@ -178,16 +192,35 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
               <span className="sr-only">{open ? 'Show less' : 'Show more'}</span>
             </button>
 
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="label">{club.label}</span>
-              <span
-                className={`num truncate leading-none ${TONE[club.tone]}`}
-                style={{ fontSize: club.tone === 'quiet' ? 'var(--text-body)' : '28px', fontWeight: club.tone === 'quiet' ? 500 : 700, lineHeight: '32px' }}
-                data-testid="club"
+            {sim && sim.putts === null ? (
+              <button
+                type="button"
+                className="relative z-10 flex min-w-0 flex-col items-start gap-0.5 rounded-lg text-left active:opacity-70"
+                aria-label={`Club: ${club.value}. Change club`}
+                onClick={sim.onClub}
+                data-testid="club-button"
               >
-                {club.value}
-              </span>
-            </div>
+                <span className="label">{club.label}</span>
+                <span
+                  className={`num truncate leading-none ${TONE[club.tone]}`}
+                  style={{ fontSize: club.tone === 'quiet' ? 'var(--text-body)' : '28px', fontWeight: club.tone === 'quiet' ? 500 : 700, lineHeight: '32px' }}
+                  data-testid="club"
+                >
+                  {club.value}
+                </span>
+              </button>
+            ) : (
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="label">{club.label}</span>
+                <span
+                  className={`num truncate leading-none ${TONE[club.tone]}`}
+                  style={{ fontSize: club.tone === 'quiet' ? 'var(--text-body)' : '28px', fontWeight: club.tone === 'quiet' ? 500 : 700, lineHeight: '32px' }}
+                  data-testid="club"
+                >
+                  {club.value}
+                </span>
+              </div>
+            )}
 
             <div className="relative z-10 flex flex-col items-center gap-0.5">
               <div className="flex h-10 items-center gap-1">
@@ -201,10 +234,10 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
                   />
                 ) : (
                   <span className="text-ink" style={{ fontSize: '28px', fontWeight: 700, lineHeight: '32px' }} data-testid="score">
-                    <NumberFlow value={score} />
+                    {sim && sim.putts !== null ? <span className="num">{score.toFixed(1)}</span> : <NumberFlow value={score} />}
                   </span>
                 )}
-                {open && !editing && (
+                {open && !editing && !sim && (
                   <button
                     type="button"
                     className="-my-2 -mr-12 flex h-12 w-12 items-center justify-center rounded-lg text-ink-2"
@@ -220,16 +253,28 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
             </div>
 
             <div className="relative z-10 flex justify-end">
-              <button
-                type="button"
-                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-surface transition-transform active:scale-95 disabled:opacity-40"
-                disabled={ball === null}
-                aria-label="Mark my ball here"
-                onClick={onMark}
-                data-testid="mark"
-              >
-                <MarkIcon />
-              </button>
+              {sim ? (
+                <button
+                  type="button"
+                  className="flex h-14 min-w-14 items-center justify-center rounded-2xl bg-ink px-4 text-body font-semibold text-surface transition-transform active:scale-95 disabled:opacity-40"
+                  disabled={ball === null}
+                  onClick={sim.onAction}
+                  data-testid="sim-action"
+                >
+                  {simActionLabel(sim.putts !== null, sim.hasNext)}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-surface transition-transform active:scale-95 disabled:opacity-40"
+                  disabled={ball === null}
+                  aria-label="Mark my ball here"
+                  onClick={onMark}
+                  data-testid="mark"
+                >
+                  <MarkIcon />
+                </button>
+              )}
             </div>
           </div>
           {!open && <div className="safe-bottom" />}

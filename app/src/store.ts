@@ -12,7 +12,8 @@ import { lieAt, policyAt, valueNearest } from './lib/grid'
 import type { Zone } from './lib/landingZone'
 import { learnedPlayer, type Observation } from './lib/learn'
 import { type ActionOutcome, actionOutcome, createRolloutWorker, RolloutClient, type RolloutResult } from './lib/rollout'
-import { clearAim, locate, pinBearingDeg } from './lib/shot'
+import { mulberry32 } from './lib/rng'
+import { clearAim, expectedPutts, locate, pinBearingDeg, sampleShot } from './lib/shot'
 import { type LoggedShot, logKey, toObservation } from './lib/shotLog'
 import type { HoleBundle, Lie, Mode, Player, XY } from './lib/types'
 
@@ -55,6 +56,8 @@ export interface State {
   learn: boolean
   /** Part 25: the player's correction to the counted score, per round key. Persisted. */
   scoreFix: Record<string, number>
+  /** Part 29: the shots hit in Simulate on this hole. Never saved. */
+  sim: SimRound
   setScreen: (s: Screen) => void
   setHole: (h: HoleId) => void
   setMode: (m: Mode) => void
@@ -85,6 +88,11 @@ export interface State {
   /** Part 25: zero today's scores; today's shots move to an archived key and are still learned from. */
   startOver: (now?: number) => void
   clearLog: (key: string) => void
+  /** Part 29: play one shot with the club and aim in force. No-op without a ball, an aim, or once holed out. */
+  simHit: (seed?: number) => void
+  simUndo: () => void
+  /** Part 29: back to the selected tee with no shots. */
+  simReset: () => void
   setLearn: (on: boolean) => void
 }
 
@@ -105,6 +113,32 @@ export const initialState = {
   logs: {} as Record<string, LoggedShot[]>,
   learn: false,
   scoreFix: {} as Record<string, number>,
+  // Part 29: the shots hit in Simulate on this hole. Never saved and never learned from.
+  sim: { shots: [], putts: null } as SimRound,
+}
+
+/** Part 29: one simulated shot. `to` is where it came to rest (in the hazard, for a penalty). */
+export interface SimShot {
+  from: XY
+  to: XY
+  club: string
+  lie: Lie
+  endLie: Lie
+  penalty: boolean
+}
+/** `putts`, the expected putts for the distance left, is set when a shot finishes on the green, which ends the hole. */
+export interface SimRound {
+  shots: SimShot[]
+  putts: number | null
+}
+const NO_SIM: SimRound = { shots: [], putts: null }
+
+/** Strokes on the simulated hole: shots, one more for each penalty, and the expected putts. */
+export function simScore(s: Pick<State, 'sim'>): number {
+  return s.sim.shots.reduce((n, shot) => n + (shot.penalty ? 2 : 1), 0) + (s.sim.putts ?? 0)
+}
+export function simDone(s: Pick<State, 'sim'>): boolean {
+  return s.sim.putts !== null
 }
 
 export const LOG_STORAGE_KEY = 'caddie.log'
@@ -185,8 +219,8 @@ export const useStore = create<State>()(
     (set, get) => ({
   ...initialState,
   // Part 25: on the course the caddie always plans with the shots marked there.
-  setScreen: (screen) => set(screen === 'play' ? { screen, learn: true } : { screen }),
-  setHole: (hole) => set({ hole }),
+  setScreen: (screen) => set(screen === 'play' ? { screen, learn: true, sim: NO_SIM } : { screen, sim: NO_SIM }),
+  setHole: (hole) => set({ hole, sim: NO_SIM }),
   setMode: (mode) => set({ mode }),
   setTee: (tee) => {
     const { bundle, ball } = get()
@@ -324,6 +358,34 @@ export const useStore = create<State>()(
     const { logs, hole, scoreFix } = get()
     const key = logKey(now, hole)
     set({ scoreFix: { ...scoreFix, [key]: Math.max(0, Math.round(n)) - countedStrokes(logs[key] ?? EMPTY_LOG) } })
+  },
+  simHit: (seed = Date.now()) => {
+    const s = get()
+    const { bundle, player, ball } = s
+    if (!bundle || !player || !ball || s.sim.putts !== null) return
+    const aim = currentAim(s)
+    if (!aim) return
+    const lie = s.lieOverride ?? lieAt(bundle, ball)
+    const rng = mulberry32(seed)
+    const shot = sampleShot(bundle, player, ball, lie, aim.club, aim.dir_deg, s.mode, rng)
+    // On the green the hole is over: the score takes the expected putts for the distance left.
+    const [px, py] = bundle.meta.pin_xy
+    const putts = shot.lie === 5 ? expectedPutts(player, Math.hypot(px - shot.x, py - shot.y)) : null
+    const hit: SimShot = { from: { x: ball.x, y: ball.y }, to: { x: shot.x, y: shot.y }, club: aim.club, lie, endLie: shot.lie, penalty: shot.reward < -1 }
+    // The next shot is from where the ball plays from (the drop after a penalty), with the
+    // club and the target back in the caddie's hands.
+    set({ sim: { shots: [...s.sim.shots, hit], putts }, ball: { x: shot.next.x, y: shot.next.y }, target: null, aimClub: null })
+  },
+  simUndo: () => {
+    const { sim } = get()
+    const last = sim.shots[sim.shots.length - 1]
+    if (!last) return
+    set({ sim: { shots: sim.shots.slice(0, -1), putts: null }, ball: { x: last.from.x, y: last.from.y }, target: null, aimClub: null })
+  },
+  simReset: () => {
+    const { bundle, tee } = get()
+    const xy = bundle ? (bundle.meta.tees[tee] ?? bundle.meta.tee_xy) : null
+    set({ sim: NO_SIM, target: null, aimClub: null, ...(xy ? { ball: { x: xy[0], y: xy[1] } } : {}) })
   },
   startOver: (now = Date.now()) => {
     const { logs, scoreFix } = get()

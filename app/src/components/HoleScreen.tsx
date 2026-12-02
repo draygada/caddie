@@ -5,20 +5,22 @@
  * neither can change in the middle of a hole. `panelParts` is the single place that says
  * which controls each mode carries.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useGps } from '../hooks/useGps'
 import type { Meta } from '../lib/types'
-import { type HoleId, type Screen, useStore } from '../store'
+import { type HoleId, type Screen, simScore, useStore } from '../store'
 import { BagScreen } from './BagScreen'
 import { CaddieBox } from './CaddieBox'
 import { CaddiePanel, distanceToPinM, toYards } from './CaddiePanel'
+import { ClubPicker } from './ClubPicker'
 import { GpsNotice, GpsStatusText } from './GpsBadge'
 import { HoleMap } from './HoleMap'
 import { HolePill } from './HolePill'
 import { teeLabel } from './Home'
 import { PlayDetails } from './PlayDetails'
 import { GpsRow, PlaySheet } from './PlaySheet'
+import { SimDetails } from './SimDetails'
 
 export type HoleMode = Exclude<Screen, 'home'>
 
@@ -32,14 +34,16 @@ export interface PanelParts {
   gps: boolean
   /** Part 25: a map button shows or hides the shot spread, which starts hidden. */
   spreadToggle: boolean
-  /** Part 26: the landing zone, the caddie's recommendation as a small heat map. */
+  /** Part 26: the circle around the best places to aim. */
   landingZone: boolean
+  /** Part 29: the lines of the shots hit in Simulate. */
+  simTrail: boolean
 }
 
 export function panelParts(screen: HoleMode): PanelParts {
   return screen === 'play'
-    ? { logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true, landingZone: true }
-    : { logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false, landingZone: false }
+    ? { logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true, landingZone: true, simTrail: false }
+    : { logger: false, learn: false, playItOut: false, gps: false, spreadToggle: true, landingZone: true, simTrail: true }
 }
 
 /** What the panel says before there is a ball. */
@@ -84,6 +88,17 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
   useGps(parts.gps, attempt)
   const next = nextHole(hole)
   const [bagOpen, setBagOpen] = useState(false)
+  // Part 29: Simulate is the Play screen without the course.
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const ball = useStore((s) => s.ball)
+  const score = useStore((s) => simScore(s))
+  const putts = useStore((s) => s.sim.putts)
+  const simHit = useStore((s) => s.simHit)
+  const simReset = useStore((s) => s.simReset)
+  // There is no GPS to place the ball: it starts on the selected tee.
+  useEffect(() => {
+    if (screen === 'simulate' && bundle && String(bundle.meta.hole) === String(hole) && !ball) simReset()
+  }, [screen, bundle, hole, ball, simReset])
 
   const notice = (
     <>
@@ -132,6 +147,38 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
             {({ open }) => <PlayDetails open={open} onEnd={() => setScreen('home')} />}
         </PlaySheet>
         {bagOpen && <BagScreen onClose={() => setBagOpen(false)} />}
+      </div>
+    )
+  }
+
+  if (screen === 'simulate') {
+    return (
+      <div className="relative h-full bg-surface text-ink">
+        <HoleMap bundle={bundle} tee={tee} parts={parts} />
+        <div className="pointer-events-none absolute inset-x-2 top-0 z-20 flex justify-center"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}>
+          <HolePill prev={prevHole(hole)} next={next} aside={<CaddieBox />} />
+        </div>
+        <PlaySheet
+          onMark={() => undefined}
+          sim={{
+            score,
+            putts,
+            hasNext: next !== null,
+            onClub: () => setPickerOpen(true),
+            onAction: () => (putts === null ? simHit() : next !== null ? setHole(next) : simReset()),
+          }}
+          notice={
+            error ? (
+              <p className="text-caption text-bad" role="alert">
+                Hole {hole} is not ready yet.
+              </p>
+            ) : null
+          }
+        >
+          {({ open }) => <SimDetails open={open} onHome={() => setScreen('home')} onNext={next !== null ? () => setHole(next) : null} />}
+        </PlaySheet>
+        {pickerOpen && <ClubPicker onClose={() => setPickerOpen(false)} />}
       </div>
     )
   }
