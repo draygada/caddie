@@ -70,7 +70,7 @@ Full notes with sources are in `research_notes/Golf caddie app interface pattern
 }
 ```
 
-Rules: `--rec` appears on at most three elements at once (arrow, club chip, expected-strokes figure). Terrain fills never exceed 35% opacity. No gradients on UI surfaces. Red is reserved for OB and the worst heatmap stop; never use it for buttons.
+Rules: `--rec` appears on at most three elements at once (arrow, club chip, expected-strokes figure). Terrain fills never exceed 35% opacity. No gradients on UI surfaces. Red is reserved for OB, the worst heatmap stop, and the one button that ends a round (part 25); never use it for any other button.
 
 ### Type
 
@@ -99,6 +99,8 @@ Minimum text size anywhere is 13 px; Apple's floor is 11 pt and we stay above it
 The first screen, every time. The app name, one line of what it does, and two large cards in the lower half of the screen: "Simulate a hole" (the desk posture) and "Play with GPS" (the course posture). No map. Each card is one tap into a hole screen that carries only that posture's controls; see `docs/parts/21-home-modes.md` for which controls go where. GPS is not a toggle: it is on in Play and absent in Simulate.
 
 ### 4.1 Hole screen
+
+Since part 25 this section describes Simulate only. Play is laid out as in `docs/parts/25-play-redesign.md`: a hole pill, the map, and one thin bar that swipes up; the home page has three buttons (Play course, Simulate, Profile).
 
 Phone, portrait. From top to bottom:
 
