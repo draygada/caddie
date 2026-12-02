@@ -7,7 +7,9 @@ import { useState } from 'react'
 import { clubDisplayName } from '../lib/tokens'
 import type { Profile as PlayerProfile } from '../lib/profile'
 import type { Player } from '../lib/types'
+import { useAccount } from '../lib/cloud'
 import { useStore } from '../store'
+import { Account } from './Account'
 import { toYards } from './CaddiePanel'
 import { Onboarding, type Step } from './Onboarding'
 
@@ -30,6 +32,11 @@ export function Profile({ onBack }: { onBack: () => void }) {
   const player = useStore((s) => s.player)
   const profile = useStore((s) => s.profile)
   const [setup, setSetup] = useState<Step | null>(null)
+  // Part 35: the account screen, offered only when this build has a project configured.
+  const accounts = useAccount((s) => s.configured)
+  const email = useAccount((s) => s.email)
+  const [account, setAccount] = useState(false)
+  if (account) return <Account onBack={() => setAccount(false)} />
   if (setup) return <Onboarding key={setup} start={setup} onDone={() => setSetup(null)} onCancel={() => setSetup(null)} />
   return (
     <main className="safe-top safe-bottom flex h-full flex-col bg-surface px-5 text-ink">
@@ -64,6 +71,11 @@ export function Profile({ onBack }: { onBack: () => void }) {
               Redo setup
             </button>
           </div>
+          {accounts && (
+            <button type="button" className="flex h-14 w-full items-center justify-center rounded-lg border border-line bg-surface-2 text-body font-medium text-ink" onClick={() => setAccount(true)}>
+              {email ? 'Account' : 'Sign in to back up'}
+            </button>
+          )}
           <button type="button" className="flex h-14 w-full items-center justify-center rounded-lg border border-line bg-surface-2 text-body font-medium text-ink" onClick={onBack}>
             Back
           </button>

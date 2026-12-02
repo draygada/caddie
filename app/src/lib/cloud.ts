@@ -118,3 +118,13 @@ export function stopSync(): void {
   client = null
   useAccount.setState({ configured: false, email: null, status: 'off', syncedAt: null })
 }
+
+/**
+ * Load the Supabase client and begin syncing, if this build has a project configured.
+ * Called after the first paint; with no configuration it does nothing and loads nothing.
+ */
+export async function startAccounts(url: string | undefined, anonKey: string | undefined): Promise<void> {
+  if (!url || !anonKey) return
+  const { supabaseClient } = await import('./cloudSupabase')
+  startSync(supabaseClient(url, anonKey))
+}

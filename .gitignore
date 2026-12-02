@@ -19,3 +19,8 @@ app/dev-dist/
 
 # impeccable critique snapshots
 .impeccable/
+
+# Local secrets and keys (part 35)
+.env
+.env.local
+.env.*.local
