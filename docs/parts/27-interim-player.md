@@ -1,0 +1,51 @@
+# Part 27: Interim player from the clubs measured so far
+
+Branch `part/27-interim-player`. Scope: `solver/caddie/dispersion.py` (`build_player` and a helper), `solver/tests/test_dispersion.py`. Depends on part 02. Feeds part 19, which it does not replace.
+
+## Purpose
+
+The owner has launch monitor sessions for the sand wedge and the 9 iron and wants the app to play with their own distances now, before the 7 iron, 5 hybrid and driver sessions exist. `caddie fit` refuses to run unless all five sampled clubs have shots. This part lets it run on whichever of the five are there and fill the rest from the prior, clearly marked as not measured.
+
+## What changes in the fit
+
+- **Clubs with shots** are fitted exactly as in part 02.
+- **The driver carry the priors are centred on.** With driver shots it is their mean carry, as before. Without them it is implied by the clubs that were measured: the mean, over those clubs, of the club's mean carry divided by its fraction of driver carry (`PRIOR_CARRY_FRACTION_OF_DRIVER`: driver 1.00, 5h 0.80, 7i 0.65, 9i 0.55, sw 0.40).
+- **A sampled club with no shots** takes its part 02 prior as it stands: carry at its fraction of the implied driver carry, spread at the 15 handicap band (direction 7 degrees, distance 8 percent), roll 8 percent of carry. Its mishit rate `p` is the mean of the measured clubs' rates, because `p` has no prior. It is written with `sampled: false` and `stats: null`, like an interpolated club, so nothing downstream mistakes it for data, and the app's course learning (part 15) starts it from a prior built on these numbers.
+- **The other seven clubs** are filled by `interpolate_clubs` as before.
+- **Rough multipliers** are the contract defaults when there are no 7 iron shots.
+- With none of the five clubs present the fit still fails.
+- The fit logs one warning naming the clubs that were not measured.
+
+## What the result is worth
+
+Stated so nobody reads more into it than is there:
+
+- The measured clubs, and the clubs filled in next to them (pitching wedge, partial wedges, 8 iron when the 9 iron is measured), are the owner's own numbers or close to them.
+- The long clubs are a guess. The fractions in `PRIOR_CARRY_FRACTION_OF_DRIVER` are placeholders that part 02 flags as not confirmed, and how far a golfer hits a driver relative to a 9 iron varies from golfer to golfer. Their spread is the 15 handicap band, not the owner's.
+- The tee shot on a par 4 is a long club, so tee recommendations from an interim player are the weakest part of it.
+
+This does not change the Data decision in the root file: the plan is still 50 shots with each of the five clubs and 100 with the driver. The interim player is replaced by part 19 when those exist.
+
+## Interface
+
+```python
+# dispersion.py
+def implied_driver_carry(mean_carry: dict[str, float]) -> float   # from the measured sampled clubs; raises if none
+def build_player(shots_path, putting, handicap) -> Player         # same signature; no longer needs all five clubs
+```
+
+## Slices
+
+1. **Implied driver carry.** Tests: with driver shots it is their mean; with only sw and 9i it is the mean of sw / 0.40 and 9i / 0.55; with no sampled club it raises.
+2. **Fit with clubs missing.** Tests on a synthetic CSV with only sw and 9i: the player has all twelve clubs; sw and 9i are `sampled` with `stats`; driver, 5h and 7i are not sampled, have no stats, sit at their fraction of the implied driver carry with the prior spread, and share the mean `p` of sw and 9i; rough multipliers are the defaults; the full five club CSV gives the same player as before this part.
+3. **The owner's shots.** Convert the owner's sand wedge and 9 iron sessions to `solver/data/raw/shots.csv`, fit, solve the drop bundles for holes 10, 11 and 12, and ship them with the new `player.json` in place of the sample player's (part 23). Needs the data; column names, units and the sign of offline are asked, not guessed (part 19 rule).
+
+## Done when
+
+`caddie fit` runs on a shots file with only sand wedge and 9 iron rows and writes a `player.json` the app loads, and the app's club distances for those two clubs match the owner's sessions.
+
+## Pitfalls
+
+- Do not delete mishits from the sessions: `p` is fitted from them.
+- Yards: a missed conversion makes every club 9 percent short.
+- An interim `player.json` looks like a real one. The warning in the fit log and the `sampled` flags are the only marks; say which clubs were measured in the PR that ships it.
