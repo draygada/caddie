@@ -26,7 +26,7 @@ const ZONE = 'landing-zone'
  * the fairway, or the green when at least as many finish there.
  */
 export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string {
-  const base = `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.clubM))} yd`
+  const base = `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.toTargetM))} yd`
   if (!share) return base
   const onGreen = share.green >= share.fairway
   return `${base} · ${onGreen ? 'green' : 'fairway'} ${Math.round(100 * (onGreen ? share.green : share.fairway))}%`
@@ -38,7 +38,7 @@ export function caddieLabel(aim: Aim): string {
 }
 
 export function restLabel(aim: Aim): string {
-  return `${Math.round(toYards(aim.restM))} yd to pin`
+  return `${Math.round(toYards(aim.toPinM))} yd to pin`
 }
 
 function lonLat(meta: Meta, p: XY): [number, number] {
@@ -60,10 +60,7 @@ export function aimFeatures(meta: Meta, ball: XY, aim: Aim | null, finishes: Act
     properties: { kind: 'dot', penalty: f.penalty },
     geometry: { type: 'Point' as const, coordinates: lonLat(meta, f) },
   }))
-  // The solid line ends where the club stops; if the ring is somewhere else, a thin line runs on to it.
-  const apart = aim.stop.x !== aim.target.x || aim.stop.y !== aim.target.y
-  const reach = apart ? [line('reach', aim.stop, aim.target)] : []
-  return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.stop, pin), ...reach, line('aim', ball, aim.stop)] }
+  return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.target, pin), line('aim', ball, aim.target)] }
 }
 
 /** A small dot on the caddie's aim point with its label under it. */
@@ -141,13 +138,6 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
         source: SOURCE,
         filter: ['==', ['get', 'kind'], 'rest'],
         paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.9 },
-      })
-      map.addLayer({
-        id: `${SOURCE}-reach`,
-        type: 'line',
-        source: SOURCE,
-        filter: ['==', ['get', 'kind'], 'reach'],
-        paint: { 'line-color': rec, 'line-width': 1.5, 'line-opacity': 0.7 },
       })
       map.addLayer({
         id: `${SOURCE}-aim`,
@@ -254,9 +244,8 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
       restPillRef.current = new Marker({ element: pill(), anchor: 'center' }).setLngLat(at).addTo(map)
     }
     ringRef.current.setLngLat(at)
-    // The club's pill sits where the club stops, which is the ring unless the ring is out of reach.
-    targetPillRef.current?.setLngLat(lonLat(meta, aim.stop))
-    const mid = { x: (aim.stop.x + meta.pin_xy[0]) / 2, y: (aim.stop.y + meta.pin_xy[1]) / 2 }
+    targetPillRef.current?.setLngLat(at)
+    const mid = { x: (aim.target.x + meta.pin_xy[0]) / 2, y: (aim.target.y + meta.pin_xy[1]) / 2 }
     restPillRef.current?.setLngLat(lonLat(meta, mid))
     const t = targetPillRef.current?.getElement()
     const r = restPillRef.current?.getElement()
