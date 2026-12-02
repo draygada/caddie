@@ -76,6 +76,7 @@ describe('resolveAim', () => {
     const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, null, null)
     expect(a.clubM).toBeCloseTo(a.toTargetM, 9)
     expect(a.restM).toBeCloseTo(a.toPinM, 9)
+    expect(a.stop).toEqual(a.target)
   })
 
   it('a target past the longest club: the club still goes its own distance, and the rest is from where it stops', () => {
@@ -85,6 +86,8 @@ describe('resolveAim', () => {
     expect(a.toTargetM).toBeCloseTo(340, 9)
     expect(a.clubM).toBeCloseTo(230, 9)
     expect(a.restM).toBeCloseTo(380 - (20 + 230), 9)
+    expect(a.stop.x).toBeCloseTo(50, 9)
+    expect(a.stop.y).toBeCloseTo(250, 9)
     // A short club picked for a long target: same thing.
     const short = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 195 }, 'sw')
     expect(short.clubM).toBeCloseTo(87, 9)
