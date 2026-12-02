@@ -70,7 +70,7 @@ Full notes with sources are in `research_notes/Golf caddie app interface pattern
 }
 ```
 
-Rules: `--rec` appears on at most three elements at once (arrow, club chip, expected-strokes figure). Terrain fills never exceed 35% opacity. No gradients on UI surfaces. Red is reserved for OB and the worst heatmap stop; never use it for buttons.
+Rules: `--rec` appears on at most three elements at once (arrow, club chip, expected-strokes figure). Terrain fills never exceed 35% opacity. No gradients on UI surfaces. Red is reserved for OB, the worst heatmap stop, and the one button that ends a round (part 25); never use it for any other button.
 
 ### Type
 

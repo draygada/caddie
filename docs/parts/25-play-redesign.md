@@ -20,7 +20,7 @@ On the course the Play panel took too much of the screen and carried too much. T
 2. The map, everything between the pill and the bar. The two distances stay on the aim line (part 22). One map button, top left, shows or hides the shot spread (the finish dots); it starts off.
 3. The bar, about 72 px plus the safe area: the recommended club on the left, the score for this hole in the middle under the swipe handle, and the mark button on the right.
 
-**Play, swiped up.** The bar stays on top with a pencil beside the score; tapping it turns the score into a stepper, with Undo last shot. Under the bar: a histogram of 1,000 simulated scores for the hole from here, the expected score (strokes so far plus expected strokes from here), and "Why this shot": the aim in words, where 200 shots with this club finish, and what the same club at the pin would cost. Last: the course learning line, export, GPS accuracy, and End round.
+**Play, swiped up.** The bar stays on top with a pencil beside the score; tapping it turns the score into a stepper, with Undo last shot. Under the bar: a histogram of 1,000 simulated scores for the hole from here, the expected score (strokes so far plus expected strokes from here), and "Why this shot": the aim in words, where 200 shots with this club finish, and what the same club at the pin would cost. Last: End round, a red button, which asks for confirmation in a dialog before going back to the home page, and the GPS accuracy. Course learning is always on in Play, so there is no switch for it, and the export button is not shown.
 
 **Bag (full screen).** Opened by the mark button. It asks which club was just hit. Tiles for every club the player owns; the club whose average distance is closest to the distance covered is selected to start with. One switch, "Penalty stroke on this shot". Cancel and Confirm.
 
@@ -50,3 +50,4 @@ At 375 px wide in Play the bar is at most 96 px tall, the map fills the rest, a 
 - `--rec` stays on at most three elements: the club in the bar, the aim line, the expected score.
 - The histogram runs 1,000 play-outs on the main thread. Compute it only while the sheet is open.
 - The Simulate screen is unchanged by this part.
+- With the export button gone from Play, `fit --course-log` has no file to read until an export is offered somewhere else (Profile is the likely place).
