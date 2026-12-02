@@ -22,7 +22,7 @@ On the course the Play panel took too much of the screen and carried too much. T
 
 **Play, swiped up.** The bar stays on top with a pencil beside the score; tapping it turns the score into a stepper, with Undo last shot. Under the bar: a histogram of 1,000 simulated scores for the hole from here, the expected score (strokes so far plus expected strokes from here), and "Why this shot": the aim in words, where 200 shots with this club finish, and what the same club at the pin would cost. Last: End round, a red button, which asks for confirmation in a dialog before going back to the home page, and the GPS accuracy. Course learning is always on in Play, so there is no switch for it, and the export button is not shown.
 
-**Bag (full screen).** Opened by the mark button. It asks which club was just hit. Tiles for every club the player owns; the club whose average distance is closest to the distance covered is selected to start with. One switch, "Penalty stroke on this shot". Cancel and Confirm.
+**Bag (a small dialog).** Opened by the mark button, over the map. It asks which club was just hit. The clubs are in three labelled rows: Woods (driver, fairway woods, hybrids), Irons, Wedges. The club whose average distance is closest to the distance covered is selected to start with. One switch, "Penalty stroke on this shot". Cancel and Confirm.
 
 ## How a shot is recorded
 
@@ -36,7 +36,7 @@ The mark button means "my ball is where I am standing". Confirm in the Bag recor
 
 1. **Store.** `markBall(club, penalty)`, `dropLastShot()`, `setScore(n)` and `holeScore`. Tests: the first mark starts at the tee; the next starts where the last ended; a penalty adds two to the score; `setScore` survives another mark; undo removes one shot.
 2. **Bar, sheet and pill.** `PlaySheet` and `HolePill` replace the caddie panel in Play. Tests on the pure helpers: bar text with and without a recommendation, the pill line, previous and next hole.
-3. **Bag.** `BagScreen` and the suggested club. Tests: the suggestion is the club nearest the distance covered; Confirm records with the selected club.
+3. **Bag.** `BagScreen`, the club rows and the suggested club. Tests: clubs fall into Woods, Irons and Wedges in bag order; the suggestion is the club nearest the distance covered.
 4. **Sheet details.** Histogram, expected score, "Why this shot". Tests on the text helpers.
 5. **Map.** Spread toggle, and the map fitted above the bar instead of the old panel.
 6. **Home, setup, loading, profile.** Tests on the home copy and the profile rows.
