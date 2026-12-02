@@ -2,12 +2,14 @@
  * The aim on the map (part 22): a ring the player can drag or place with a tap, a line from
  * the ball to it and on to the pin with both distances, and a dot for where each of 200
  * shots with the current club finishes. Replaces the fixed aim arrow and its labels.
+ * Part 26 adds the landing zone: the same finishes as a small heat map.
  */
 import { type GeoJSONSource, type Map as MLMap, Marker } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 
 import type { Aim } from '../lib/aim'
 import { gridToLonLat, lonLatToGrid } from '../lib/geo'
+import { landingZone, zoneFeatures } from '../lib/landingZone'
 import { whenStyleReady } from '../lib/mapReady'
 import type { ActionOutcome } from '../lib/rollout'
 import { clubDisplayName, token } from '../lib/tokens'
@@ -17,6 +19,7 @@ import { insideGrid } from './BallMarker'
 import { toYards } from './CaddiePanel'
 
 const SOURCE = 'aim-target'
+const ZONE = 'landing-zone'
 
 export function targetLabel(aim: Aim): string {
   return `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.toTargetM))} yd`
@@ -66,7 +69,7 @@ function pill(): HTMLDivElement {
   return el
 }
 
-export function AimTarget({ map, spread = true }: { map: MLMap; spread?: boolean }) {
+export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; spread?: boolean; zone?: boolean }) {
   const bundle = useStore((s) => s.bundle)
   const ball = useStore((s) => s.ball)
   const aim = useStore(currentAim)
@@ -119,6 +122,30 @@ export function AimTarget({ map, spread = true }: { map: MLMap; spread?: boolean
       })
     })
   }, [map, bundle, ball, aim, outcome])
+
+  // Part 26: the landing zone, a patch of grid cells under the lines and the dots.
+  useEffect(() => {
+    if (!bundle) return
+    const cells = zone && ball && aim && outcome ? landingZone(bundle, outcome.finishes) : []
+    const data = zoneFeatures(bundle.meta, cells)
+    return whenStyleReady(map, () => {
+      const source = map.getSource(ZONE) as GeoJSONSource | undefined
+      if (source) {
+        source.setData(data)
+        return
+      }
+      map.addSource(ZONE, { type: 'geojson', data })
+      map.addLayer(
+        {
+          id: ZONE,
+          type: 'fill',
+          source: ZONE,
+          paint: { 'fill-color': ['get', 'colour'], 'fill-opacity': ['get', 'opacity'], 'fill-antialias': false },
+        },
+        map.getLayer(`${SOURCE}-dots`) ? `${SOURCE}-dots` : undefined,
+      )
+    })
+  }, [map, bundle, ball, aim, outcome, zone])
 
   // Part 25: the finish dots can be hidden; the lines and the ring always show.
   useEffect(

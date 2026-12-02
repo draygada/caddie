@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { lieAt } from '../lib/grid'
+import { zoneGradientCss } from '../lib/landingZone'
 import type { FinishKind } from '../lib/rollout'
 import { histogram, type HistogramBin, histogramBins } from '../lib/simulate'
 import { clubDisplayName } from '../lib/tokens'
@@ -15,6 +16,9 @@ import { CaddiePick } from './AimPanel'
 import { aimOffsetYd, aimText, lieLine } from './CaddiePanel'
 import { GpsStatusText } from './GpsBadge'
 import { shotLabel } from './ShotLogger'
+
+/** Part 26: the ramp is relative to the typical finish of the shot, so no absolute strokes here. */
+export const ZONE_LEGEND = { title: 'Landing zone', best: 'Good spot', worst: '1 stroke worse' }
 
 export const SCORE_RUNS = 1000
 
@@ -178,6 +182,16 @@ function WhyThisShot() {
         <p className="num text-caption text-ink-2" data-testid="why-pin">
           {pinCost}
         </p>
+      )}
+      {segments.length > 0 && (
+        <div className="flex flex-col gap-1" data-testid="zone-legend">
+          <p className="text-caption text-ink-2">{ZONE_LEGEND.title}</p>
+          <div className="h-3 rounded-full" style={{ background: zoneGradientCss() }} aria-hidden="true" />
+          <div className="flex justify-between text-caption text-ink-2">
+            <span>{ZONE_LEGEND.best}</span>
+            <span>{ZONE_LEGEND.worst}</span>
+          </div>
+        </div>
       )}
       <CaddiePick />
     </section>

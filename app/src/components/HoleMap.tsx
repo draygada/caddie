@@ -1,6 +1,6 @@
 /**
  * Satellite map of the hole with the hole polygons. The strokes-to-go heatmap was removed
- * from the app in part 21.
+ * from the app in part 21; part 26 draws a small landing zone around the aim instead.
  * Until the store exists (part 11) the bundle comes in as a prop from App.
  */
 import {
@@ -190,7 +190,7 @@ export interface HoleMapProps {
   bundle: HoleBundle | null
   tee: string
   /** Part 21: which layers this mode carries. */
-  parts?: { logger: boolean; playItOut: boolean; gps: boolean; spreadToggle?: boolean }
+  parts?: { logger: boolean; playItOut: boolean; gps: boolean; landingZone?: boolean }
 }
 
 const ALL_PARTS = { logger: true, playItOut: true, gps: true }
@@ -200,8 +200,8 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
   const mapRef = useRef<MLMap | null>(null)
   const [map, setMap] = useState<MLMap | null>(null)
   const teeRef = useRef(tee)
-  // Part 25: with a toggle the spread starts hidden; without one it always shows.
-  const [spread, setSpread] = useState(!parts.spreadToggle)
+  // Part 26: where the landing zone is drawn it starts on and replaces the finish dots.
+  const [zone, setZone] = useState(true)
 
   // Mount once.
   useEffect(() => {
@@ -296,21 +296,17 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
   return (
     <div ref={container} className="h-full w-full">
       {map && <BallMarker map={map} />}
-      {map && <AimTarget map={map} spread={spread} />}
+      {map && <AimTarget map={map} spread={!parts.landingZone} zone={!!parts.landingZone && zone} />}
       {map && parts.playItOut && <PlayItOutLayer map={map} />}
       {map && parts.logger && <ShotLogLayer map={map} />}
       {map && parts.gps && <GpsLayer map={map} />}
-      {parts.spreadToggle && (
+      {parts.landingZone && (
         <div className="absolute top-2 left-2 z-10 safe-top">
-          <MapButton label={spread ? 'Hide shot spread' : 'Show shot spread'} pressed={spread} onClick={() => setSpread((v) => !v)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
-              <circle cx="12" cy="12" r="2.2" />
-              <circle cx="6" cy="8" r="1.6" />
-              <circle cx="17.5" cy="6.5" r="1.6" />
-              <circle cx="18.5" cy="15" r="1.6" />
-              <circle cx="8" cy="17.5" r="1.6" />
-              <circle cx="12.5" cy="4" r="1.2" />
-              <circle cx="4.5" cy="13.5" r="1.2" />
+          <MapButton label={zone ? 'Hide landing zone' : 'Show landing zone'} pressed={zone} onClick={() => setZone((v) => !v)}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <ellipse cx="12" cy="12" rx="9" ry="6.5" opacity="0.45" />
+              <ellipse cx="12" cy="12" rx="5" ry="3.4" />
+              <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
             </svg>
           </MapButton>
         </div>
