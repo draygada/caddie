@@ -72,34 +72,41 @@ describe('resolveAim', () => {
     expect(a.target).toEqual({ x: 70, y: 160 })
   })
 
-  it('the ring is where the ball stops: a target past the longest club is pulled back to its reach (part 26)', () => {
-    // From the tee the driver averages 230 m; the player drags 340 m straight up.
+  it('the caddie\'s own aim stops at the ring (part 26)', () => {
+    const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, null, null)
+    expect(a.stop).toEqual(a.target)
+    expect(a.stopM).toBeCloseTo(a.toTargetM, 9)
+    expect(a.restM).toBeCloseTo(a.toPinM, 9)
+  })
+
+  it('the ring goes where it is put, even past every club; the ball stops at the longest club\'s distance on that line', () => {
+    // From the tee the driver averages 230 m; the player puts the ring 340 m straight up.
     const a = resolveAim(b, player, ball, 1, { club: 'driver', dir_deg: 0 }, { x: 50, y: 360 }, null)
     expect(a.club).toBe('driver')
-    expect(a.toTargetM).toBeCloseTo(230, 9)
-    expect(a.target.x).toBeCloseTo(50, 9)
-    expect(a.target.y).toBeCloseTo(250, 9)
-    expect(a.toPinM).toBeCloseTo(380 - 250, 9)
-    expect(a.custom).toBe(true)
-    // The direction is still the one dragged.
-    const side = resolveAim(b, player, ball, 1, { club: 'driver', dir_deg: 0 }, { x: 350, y: 420 }, null)
-    expect(side.toTargetM).toBeCloseTo(230, 9)
-    expect(side.dir_deg).toBeCloseTo((Math.atan2(300, 400) * 180) / Math.PI, 9)
+    expect(a.target).toEqual({ x: 50, y: 360 })
+    expect(a.toTargetM).toBeCloseTo(340, 9)
+    expect(a.stopM).toBeCloseTo(230, 9)
+    expect(a.stop.x).toBeCloseTo(50, 9)
+    expect(a.stop.y).toBeCloseTo(250, 9)
+    expect(a.restM).toBeCloseTo(380 - 250, 9)
   })
 
-  it('a target closer than the shortest club stays where it was put: a player can always hit it softer', () => {
-    const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 30 }, null)
-    expect(a.club).toBe('sw')
-    expect(a.toTargetM).toBeCloseTo(10, 9)
-    expect(a.target).toEqual({ x: 50, y: 30 })
+  it('a ring within reach is also where the ball stops, however close', () => {
+    const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 70, y: 160 }, null)
+    expect(a.stop).toEqual({ x: 70, y: 160 })
+    expect(a.stopM).toBeCloseTo(a.toTargetM, 9)
+    const close = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 30 }, null)
+    expect(close.club).toBe('sw')
+    expect(close.stop).toEqual({ x: 50, y: 30 })
   })
 
-  it('with a chosen club the ring sits at that club\'s distance along the dragged line', () => {
+  it('with a chosen club the ball stops at that club\'s distance on the line to the ring', () => {
     const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 195 }, 'sw')
     expect(a.club).toBe('sw')
-    expect(a.toTargetM).toBeCloseTo(87, 9)
-    expect(a.target.y).toBeCloseTo(107, 9)
-    expect(a.toPinM).toBeCloseTo(380 - 107, 9)
+    expect(a.target).toEqual({ x: 50, y: 195 })
+    expect(a.stopM).toBeCloseTo(87, 9)
+    expect(a.stop.y).toBeCloseTo(107, 9)
+    expect(a.restM).toBeCloseTo(380 - 107, 9)
   })
 
   it('a chosen club wins over the automatic one, with or without a moved target', () => {
