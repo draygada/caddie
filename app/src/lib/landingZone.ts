@@ -1,91 +1,36 @@
 /**
- * The landing zone (part 26): where the caddie's recommended shot is likely to finish, as an
- * ellipse fitted to the simulated finishes and scaled to hold half of them. Pure TypeScript.
+ * An ellipse on the hole and how it is drawn (part 26). The aim zone (`aimZone.ts`) is one.
+ * Pure TypeScript.
  */
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 
 import { gridToLonLat } from './geo'
-import type { HoleBundle, Meta, XY } from './types'
+import type { Meta, XY } from './types'
 
-/** The ring holds this share of the finishes: the likely result. */
-export const ZONE_SHARE = 0.5
-
-const LIE_WATER = 6
-const LIE_OB = 7
 const RING_POINTS = 64
 
 export interface Zone {
-  /** The mean finish, grid metres. */
+  /** The centre, grid metres. */
   cx: number
   cy: number
   /** Direction of the long axis, radians from +x. */
   theta: number
-  /** Standard deviation along the long and the short axis, metres. */
+  /** Half length along the long and the short axis at scale 1, metres. */
   a: number
   b: number
-  /** Scale of the ellipse, in standard deviations. */
+  /** What the axes are multiplied by when it is drawn. */
   scale: number
-  /** Flat indices of the water and out of bounds cells a shot finished in. */
+  /** Flat indices of cells to mark as trouble (red squares). */
   penalty: number[]
 }
 
-/** How far `p` is from the centre in the ellipse's own shape, in standard deviations. */
+/** How far `p` is from the centre in the ellipse's own shape: `scale` on the outline. */
 export function zoneDistance(zone: Zone, p: XY): number {
   const dx = p.x - zone.cx
   const dy = p.y - zone.cy
   const u = dx * Math.cos(zone.theta) + dy * Math.sin(zone.theta)
   const v = -dx * Math.sin(zone.theta) + dy * Math.cos(zone.theta)
   return Math.hypot(u / zone.a, v / zone.b)
-}
-
-export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[]): Zone | null {
-  const { rows, cols, cell_m } = b.meta
-  const pts: XY[] = []
-  const penalty = new Set<number>()
-  for (const f of finishes) {
-    const r = Math.floor(f.y / cell_m)
-    const c = Math.floor(f.x / cell_m)
-    if (r < 0 || r >= rows || c < 0 || c >= cols) continue
-    pts.push({ x: f.x, y: f.y })
-    const i = r * cols + c
-    if (b.lie[i] === LIE_WATER || b.lie[i] === LIE_OB || b.lie[i] === 0) penalty.add(i)
-  }
-  const n = pts.length
-  if (n === 0) return null
-
-  let cx = 0
-  let cy = 0
-  for (const p of pts) {
-    cx += p.x / n
-    cy += p.y / n
-  }
-  let sxx = 0
-  let syy = 0
-  let sxy = 0
-  for (const p of pts) {
-    sxx += (p.x - cx) ** 2 / n
-    syy += (p.y - cy) ** 2 / n
-    sxy += ((p.x - cx) * (p.y - cy)) / n
-  }
-  // Principal axes of the covariance: the long one first.
-  const theta = sxy === 0 && sxx >= syy ? 0 : 0.5 * Math.atan2(2 * sxy, sxx - syy)
-  const mid = (sxx + syy) / 2
-  const half = Math.hypot((sxx - syy) / 2, sxy)
-  // Half a cell of spread at least, so the shape never collapses to a line or a point.
-  const floor = cell_m / 2
-  const zone: Zone = {
-    cx,
-    cy,
-    theta,
-    a: Math.max(Math.sqrt(mid + half), floor),
-    b: Math.max(Math.sqrt(Math.max(mid - half, 0)), floor),
-    scale: 1,
-    penalty: [...penalty].sort((p, q) => p - q),
-  }
-  // Scale the ellipse to what the shots actually did, not to what a bell curve would predict.
-  const d = pts.map((p) => zoneDistance(zone, p)).sort((p, q) => p - q)
-  zone.scale = Math.max(d[Math.max(Math.ceil(ZONE_SHARE * n) - 1, 0)], 1)
-  return zone
 }
 
 export type ZoneKind = 'ring' | 'penalty'
