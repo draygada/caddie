@@ -72,6 +72,25 @@ describe('resolveAim', () => {
     expect(a.target).toEqual({ x: 70, y: 160 })
   })
 
+  it('says how far the club goes and what that leaves, which is the target while the target is in reach (part 26)', () => {
+    const a = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, null, null)
+    expect(a.clubM).toBeCloseTo(a.toTargetM, 9)
+    expect(a.restM).toBeCloseTo(a.toPinM, 9)
+  })
+
+  it('a target past the longest club: the club still goes its own distance, and the rest is from where it stops', () => {
+    // From the tee the driver averages 230 m; the target is 340 m straight up.
+    const a = resolveAim(b, player, ball, 1, { club: 'driver', dir_deg: 0 }, { x: 50, y: 360 }, null)
+    expect(a.club).toBe('driver')
+    expect(a.toTargetM).toBeCloseTo(340, 9)
+    expect(a.clubM).toBeCloseTo(230, 9)
+    expect(a.restM).toBeCloseTo(380 - (20 + 230), 9)
+    // A short club picked for a long target: same thing.
+    const short = resolveAim(b, player, ball, 2, { club: '5h', dir_deg: 0 }, { x: 50, y: 195 }, 'sw')
+    expect(short.clubM).toBeCloseTo(87, 9)
+    expect(short.restM).toBeCloseTo(380 - (20 + 87), 9)
+  })
+
   it('a chosen club wins over the automatic one, with or without a moved target', () => {
     expect(resolveAim(b, player, ball, 2, rec, { x: 70, y: 160 }, 'sw').club).toBe('sw')
     const a = resolveAim(b, player, ball, 2, rec, null, '7i')

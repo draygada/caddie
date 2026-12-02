@@ -26,7 +26,7 @@ const ZONE = 'landing-zone'
  * the fairway, or the green when at least as many finish there.
  */
 export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string {
-  const base = `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.toTargetM))} yd`
+  const base = `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.clubM))} yd`
   if (!share) return base
   const onGreen = share.green >= share.fairway
   return `${base} · ${onGreen ? 'green' : 'fairway'} ${Math.round(100 * (onGreen ? share.green : share.fairway))}%`
@@ -38,7 +38,7 @@ export function caddieLabel(aim: Aim): string {
 }
 
 export function restLabel(aim: Aim): string {
-  return `${Math.round(toYards(aim.toPinM))} yd to pin`
+  return `${Math.round(toYards(aim.restM))} yd to pin`
 }
 
 function lonLat(meta: Meta, p: XY): [number, number] {
