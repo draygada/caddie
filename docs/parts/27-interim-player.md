@@ -10,7 +10,7 @@ The owner has launch monitor sessions for the sand wedge and the 9 iron and want
 
 - **Clubs with shots** are fitted exactly as in part 02.
 - **The driver carry the priors are centred on.** With driver shots it is their mean carry, as before. Without them it is implied by the clubs that were measured: the mean, over those clubs, of the club's mean carry divided by its fraction of driver carry (`PRIOR_CARRY_FRACTION_OF_DRIVER`: driver 1.00, 5h 0.80, 7i 0.65, 9i 0.55, sw 0.40).
-- **A sampled club with no shots** takes its part 02 prior as it stands: carry at its fraction of the implied driver carry, spread at the 15 handicap band (direction 7 degrees, distance 8 percent), roll 8 percent of carry. Its mishit rate `p` is the mean of the measured clubs' rates, because `p` has no prior. It is written with `sampled: false` and `stats: null`, like an interpolated club, so nothing downstream mistakes it for data, and the app's course learning (part 15) starts it from a prior built on these numbers.
+- **A sampled club with no shots** takes its carry and roll from its part 02 prior: carry at its fraction of the implied driver carry, roll 8 percent of carry. Its direction spread, distance spread and mishit rate `p` are the mean of the measured clubs' values, not the 15 handicap band. The owner's first sessions are why: the 9 iron and sand wedge came out at about 10 degrees and 13 to 14 percent, well wider than the band's 7 degrees and 8 percent, and a player with the band's spread on the driver and their own on the wedges would be told to hit driver far too freely. It is written with `sampled: false` and `stats: null`, like an interpolated club, so nothing downstream mistakes it for data, and the app's course learning (part 15) starts it from a prior built on these numbers.
 - **The other seven clubs** are filled by `interpolate_clubs` as before.
 - **Rough multipliers** are the contract defaults when there are no 7 iron shots.
 - With none of the five clubs present the fit still fails.
@@ -21,7 +21,7 @@ The owner has launch monitor sessions for the sand wedge and the 9 iron and want
 Stated so nobody reads more into it than is there:
 
 - The measured clubs, and the clubs filled in next to them (pitching wedge, partial wedges, 8 iron when the 9 iron is measured), are the owner's own numbers or close to them.
-- The long clubs are a guess. The fractions in `PRIOR_CARRY_FRACTION_OF_DRIVER` are placeholders that part 02 flags as not confirmed, and how far a golfer hits a driver relative to a 9 iron varies from golfer to golfer. Their spread is the 15 handicap band, not the owner's.
+- The long clubs are a guess. The fractions in `PRIOR_CARRY_FRACTION_OF_DRIVER` are placeholders that part 02 flags as not confirmed, and how far a golfer hits a driver relative to a 9 iron varies from golfer to golfer. Their spread is borrowed from the short clubs the owner did hit, which is closer than a generic band but still not a measurement.
 - The tee shot on a par 4 is a long club, so tee recommendations from an interim player are the weakest part of it.
 
 This does not change the Data decision in the root file: the plan is still 50 shots with each of the five clubs and 100 with the driver. The interim player is replaced by part 19 when those exist.
@@ -37,7 +37,7 @@ def build_player(shots_path, putting, handicap) -> Player         # same signatu
 ## Slices
 
 1. **Implied driver carry.** Tests: with driver shots it is their mean; with only sw and 9i it is the mean of sw / 0.40 and 9i / 0.55; with no sampled club it raises.
-2. **Fit with clubs missing.** Tests on a synthetic CSV with only sw and 9i: the player has all twelve clubs; sw and 9i are `sampled` with `stats`; driver, 5h and 7i are not sampled, have no stats, sit at their fraction of the implied driver carry with the prior spread, and share the mean `p` of sw and 9i; rough multipliers are the defaults; the full five club CSV gives the same player as before this part.
+2. **Fit with clubs missing.** Tests on a synthetic CSV with only sw and 9i: the player has all twelve clubs; sw and 9i are `sampled` with `stats`; driver, 5h and 7i are not sampled, have no stats, sit at their fraction of the implied driver carry, and share the mean direction spread, distance spread and `p` of sw and 9i; rough multipliers are the defaults; the full five club CSV gives the same player as before this part.
 3. **Converter.** `scripts/stmax_to_shots.py` maps the launch monitor export to the canonical CSV. This is part 19's converter slice done early, because the data arrived; part 19 reuses it. Test on a golden file of five rows cut from the 9 iron session.
 4. **The owner's shots.** The two sessions of 2026-11-23, saved as CSV in `solver/data/raw/stmax/` (9 iron, 50 shots; sand wedge, 40 shots), converted to `solver/data/raw/shots.csv`, fitted, and the drop bundles for holes 10, 11 and 12 solved and shipped with the new `player.json` in place of the sample player's (part 23).
 
