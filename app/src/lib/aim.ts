@@ -51,6 +51,8 @@ export interface Aim {
   clubM: number
   /** Part 26: from where the club stops on the aim line to the pin. */
   restM: number
+  /** Part 26: where the club stops on the aim line, on average. The target while it is in reach. */
+  stop: XY
   /** False while this is exactly the caddie's club and aim. */
   custom: boolean
 }
@@ -77,7 +79,7 @@ export function resolveAim(
     const a = ((pinBearingDeg(b, ball) + rec.dir_deg) * Math.PI) / 180
     const at = { x: ball.x + toTargetM * Math.sin(a), y: ball.y + toTargetM * Math.cos(a) }
     const toPinM = Math.hypot(px - at.x, py - at.y)
-    return { club, dir_deg: rec.dir_deg, target: at, toTargetM, toPinM, clubM: toTargetM, restM: toPinM, custom: club !== rec.club }
+    return { club, dir_deg: rec.dir_deg, target: at, toTargetM, toPinM, clubM: toTargetM, restM: toPinM, stop: at, custom: club !== rec.club }
   }
   const toTargetM = Math.hypot(target.x - ball.x, target.y - ball.y)
   const bearing = (Math.atan2(target.x - ball.x, target.y - ball.y) * 180) / Math.PI
@@ -85,8 +87,8 @@ export function resolveAim(
   const club = chosen ?? clubForDistance(player, lie, toTargetM)
   // The club goes its own distance along the line, not as far as the ring was dragged.
   const clubM = meanTotalM(player, club, lie)
-  const stop = toTargetM > 0 ? clubM / toTargetM : 0
-  const end = { x: ball.x + (target.x - ball.x) * stop, y: ball.y + (target.y - ball.y) * stop }
+  const share = toTargetM > 0 ? clubM / toTargetM : 0
+  const stop = { x: ball.x + (target.x - ball.x) * share, y: ball.y + (target.y - ball.y) * share }
   return {
     club,
     dir_deg,
@@ -94,7 +96,8 @@ export function resolveAim(
     toTargetM,
     toPinM: Math.hypot(px - target.x, py - target.y),
     clubM,
-    restM: Math.hypot(px - end.x, py - end.y),
+    restM: Math.hypot(px - stop.x, py - stop.y),
+    stop,
     custom: true,
   }
 }
