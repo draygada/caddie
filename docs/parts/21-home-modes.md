@@ -28,7 +28,7 @@ The lie row of part 11 (Auto, Fairway, Rough, Bunker) is removed from both modes
 
 ## No heatmap in the app
 
-The strokes-to-go heatmap layer, its toggle button on the map and its legend in the panel are removed from both modes. The map shows the satellite image, the terrain outlines, the ball, the aim and the pin. `lib/heatmap.ts` stays, unused by the app, so the layer can return; the solver still writes its own heatmap figures. Part 26 draws the landing zone in Play, a ring around where the recommended shot finishes; the strokes-to-go layer stays removed. This supersedes the heatmap slices of part 10 and `docs/design.md` section 5 for the app.
+The strokes-to-go heatmap layer, its toggle button on the map and its legend in the panel are removed from both modes. The map shows the satellite image, the terrain outlines, the ball, the aim and the pin. `lib/heatmap.ts` stays, unused by the app, so the layer can return; the solver still writes its own heatmap figures. Part 26 draws the aim zone in Play, a circle around the best places to aim; the strokes-to-go layer stays removed. This supersedes the heatmap slices of part 10 and `docs/design.md` section 5 for the app.
 
 ## Setup before the hole, and no top bar
 
