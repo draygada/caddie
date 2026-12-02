@@ -135,6 +135,7 @@ App (branch `part/1x-...`): see `app/CLAUDE.md`.
 | 24 | `docs/parts/24-app-icon.md` | app icon, favicon and the home page logo |
 | 25 | `docs/parts/25-play-redesign.md` | `PlaySheet.tsx`, `BagScreen.tsx`, `HolePill.tsx`; Play as a map with one thin bar, shots recorded in one step |
 | 26 | `docs/parts/26-landing-zone.md` | `landingZone.ts`, `AimTarget.tsx`; a circle around the best places to aim |
+| 29 | `docs/parts/29-simulate-shots.md` | `SimDetails.tsx`, `ClubPicker.tsx`, `SimTrail.tsx`; Simulate on the Play screen, one chosen shot at a time |
 
 Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12. Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
 
