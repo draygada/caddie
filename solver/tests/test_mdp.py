@@ -750,3 +750,20 @@ def test_shots_from_point_respects_trees():
         hole, player, 27.5, 2.5, Lie.FAIRWAY, player.clubs[TOY_CLUB], 0.0, make_draws(200), "drop"
     )
     assert np.all(ny < 20.0) and np.all(cost == 1.0)
+
+
+# part 28: the direction offset
+
+
+def test_landing_offsets_move_by_the_club_offset(draws):
+    straight = club(sigma_theta=0.0, sigma_d=0.0)
+    pushed = ClubParams(25.0, 0.0, 0.0, 0.05, 2.0, 1.0, sampled=True, stats=None, mu_theta_deg=6.0)
+    dx0, _, _ = landing_offsets(straight, UNIT_LIE, draws, 0.0)
+    dx, dy, _ = landing_offsets(pushed, UNIT_LIE, draws, 0.0)
+    assert np.allclose(dx0, 0.0)
+    assert np.allclose(dx, 25.0 * np.sin(np.radians(6.0)))
+    assert np.allclose(dy, 25.0 * np.cos(np.radians(6.0)))
+    # The offset is the golfer's, not the lie's: a rough multiplier does not scale it.
+    rough = {"carry": 1.0, "sigma": 1.3, "roll": 1.0}
+    dx_rough, _, _ = landing_offsets(pushed, rough, draws, 0.0)
+    assert np.allclose(dx_rough, dx)

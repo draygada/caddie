@@ -29,9 +29,12 @@ export function updateIg(s: IG, theta: number): IG {
   return { alpha: s.alpha + 0.5, beta: s.beta + theta ** 2 / 2 }
 }
 
-/** Fold one shot in: carry, total and lateral in meters, as `update_club_stats` in the solver. */
-export function updateClubStats(s: ClubStats, carry: number, total: number, lateral: number): ClubStats {
-  const theta = (Math.atan2(lateral, carry) * 180) / Math.PI
+/**
+ * Fold one shot in: carry, total and lateral in meters, as `update_club_stats` in the solver.
+ * The direction variance is about the club's offset `muThetaDeg` (part 28), 0 before it.
+ */
+export function updateClubStats(s: ClubStats, carry: number, total: number, lateral: number, muThetaDeg = 0): ClubStats {
+  const theta = (Math.atan2(lateral, carry) * 180) / Math.PI - muThetaDeg
   return {
     n: s.n + 1,
     carry: updateNig(s.carry, carry),
@@ -89,10 +92,14 @@ export function learnedPlayer(base: Player, observations: Observation[]): Player
     const club = base.clubs[o.club]
     if (!club) continue
     const s = stats.get(o.club) ?? club.stats ?? statsFromParams(club)
-    stats.set(o.club, updateClubStats(s, o.carry, o.total, o.lateral))
+    stats.set(o.club, updateClubStats(s, o.carry, o.total, o.lateral, club.mu_theta_deg ?? 0))
   }
   if (stats.size === 0) return base
   const clubs = { ...base.clubs }
-  for (const [id, s] of stats) clubs[id] = { ...paramsFromStats(s, base.clubs[id].p), sampled: base.clubs[id].sampled }
+  // The offset is not learned on the course: it is carried over as it was.
+  for (const [id, s] of stats) {
+    const was = base.clubs[id]
+    clubs[id] = { ...paramsFromStats(s, was.p), sampled: was.sampled, ...(was.mu_theta_deg === undefined ? {} : { mu_theta_deg: was.mu_theta_deg }) }
+  }
   return { ...base, clubs }
 }

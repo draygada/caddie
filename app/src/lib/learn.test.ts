@@ -102,6 +102,18 @@ describe('learnedPlayer', () => {
     expect(learnedPlayer(base, [])).toBe(base)
   })
 
+  it('measures the direction spread about the club\'s offset and keeps the offset (part 28)', () => {
+    const lateral = 100 * Math.tan((4 * Math.PI) / 180) // a shot 4 degrees right
+    const aboutZero = updateClubStats(fx.prior, 100, 103, lateral)
+    const aboutFour = updateClubStats(fx.prior, 100, 103, lateral, 4)
+    expect(aboutZero.theta.beta).toBeCloseTo(fx.prior.theta.beta + 16 / 2, 9)
+    expect(aboutFour.theta.beta).toBeCloseTo(fx.prior.theta.beta, 9)
+    const offset = { ...two, clubs: { ...two.clubs, a: { ...two.clubs.a, mu_theta_deg: 4 } } }
+    const out = learnedPlayer(offset, [{ club: 'a', carry: 100, total: 103, lateral }])
+    expect(out.clubs.a.mu_theta_deg).toBe(4)
+    expect(out.clubs.a.stats?.theta.beta).toBeCloseTo(fx.prior.theta.beta, 9)
+  })
+
   it('changes exactly the clubs that were hit and never mutates the base', () => {
     const before = JSON.stringify(two)
     const out = learnedPlayer(two, [{ club: 'a', carry: 212.4, total: 231, lateral: -8.2 }])

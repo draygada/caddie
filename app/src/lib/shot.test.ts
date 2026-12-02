@@ -67,6 +67,20 @@ describe('terrain rules (part 04 slice 5 on the toy bundle)', () => {
     return () => vals[k++ % vals.length]
   }
 
+  it('a club with a direction offset sends the mean shot that many degrees off the aim (part 28)', () => {
+    const from = { x: 12.5, y: 2.5 }
+    const bearing = (Math.atan2(27.5 - 12.5, 47.5 - 2.5) * 180) / Math.PI
+    const pushed = { ...player, clubs: { test7i: { ...player.clubs.test7i, mu_theta_deg: 6 } } }
+    const s = sampleShot(b, pushed, from, 2, 'test7i', -bearing, 'replay', meanShot())
+    // Carry 25 along a line 6 degrees right of straight up; the roll, as always, runs along the aim.
+    expect(s.x).toBeCloseTo(12.5 + 25 * Math.sin((6 * Math.PI) / 180), 6)
+    expect(s.y).toBeCloseTo(2.5 + 25 * Math.cos((6 * Math.PI) / 180) + 2, 6)
+    // The lie does not scale the offset: from the rough the carry is shorter, the angle the same.
+    const rough = sampleShot(b, pushed, from, 3, 'test7i', -bearing, 'replay', meanShot())
+    const carry = 25 * pushed.lie.rough.carry
+    expect(rough.x).toBeCloseTo(12.5 + carry * Math.sin((6 * Math.PI) / 180), 6)
+  })
+
   it('a straight shot lands at the mean carry along the aim', () => {
     // from (12.5, 2.5) aiming straight up +y (column 2 has no bunker): carry 25, roll 2
     const from = { x: 12.5, y: 2.5 }
