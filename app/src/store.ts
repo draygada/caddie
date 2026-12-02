@@ -11,6 +11,7 @@ import { aimOptions, aimZone, goodAims } from './lib/aimZone'
 import { lieAt, policyAt, valueNearest } from './lib/grid'
 import type { Zone } from './lib/landingZone'
 import { learnedPlayer, type Observation } from './lib/learn'
+import { makePlayer, type Profile } from './lib/profile'
 import { type ActionOutcome, actionOutcome, createRolloutWorker, RolloutClient, type RolloutResult } from './lib/rollout'
 import { mulberry32 } from './lib/rng'
 import { clearAim, expectedPutts, locate, pinBearingDeg, sampleShot } from './lib/shot'
@@ -39,6 +40,12 @@ export interface State {
   mode: Mode
   tee: string
   player: Player | null
+  /** Part 34: the shipped player; `player` is the one in force. */
+  basePlayer: Player | null
+  /** Part 34: the player's own answers, or null for the shipped player. Persisted. */
+  profile: Profile | null
+  /** Part 34: the first-run flow was finished or skipped. Persisted. */
+  onboarded: boolean
   bundle: HoleBundle | null
   ball: XY | null
   lieOverride: Lie | null
@@ -94,6 +101,8 @@ export interface State {
   /** Part 29: back to the selected tee with no shots. */
   simReset: () => void
   setLearn: (on: boolean) => void
+  /** Part 34: put a profile in force (null: the shipped player) and mark the flow done. */
+  setProfile: (p: Profile | null) => void
 }
 
 export const initialState = {
@@ -102,6 +111,9 @@ export const initialState = {
   mode: 'drop' as Mode,
   tee: 'black',
   player: null,
+  basePlayer: null as Player | null,
+  profile: null as Profile | null,
+  onboarded: false,
   bundle: null,
   ball: null,
   lieOverride: null,
@@ -404,13 +416,15 @@ export const useStore = create<State>()(
     set({ logs: Object.fromEntries(Object.entries(get().logs).filter(([k]) => k !== key)) })
   },
   setLearn: (learn) => set({ learn }),
+  setProfile: (profile) =>
+    set((s) => ({ profile, onboarded: true, player: s.basePlayer ? (profile ? makePlayer(s.basePlayer, profile) : s.basePlayer) : s.player })),
     }),
     {
       name: LOG_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(logStorage),
       // Only the log and the toggle outlive the tab; player.json is never written (part 15).
-      partialize: (s) => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix }),
+      partialize: (s) => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix, profile: s.profile, onboarded: s.onboarded }),
     },
   ),
 )
@@ -593,6 +607,7 @@ useStore.subscribe((state, prev) => {
     state.bundle === prev.bundle &&
     state.useWorker === prev.useWorker &&
     state.learn === prev.learn &&
+    state.player === prev.player &&
     (!state.learn || state.logs === prev.logs)
   )
     return
@@ -601,7 +616,8 @@ useStore.subscribe((state, prev) => {
   const { bundle, ball, mode } = state
   // Part 15: the grid was solved for the stored player, so a learned player needs the worker.
   const player = planningPlayer(state)
-  if (!(state.useWorker || state.learn) || !rolloutClient || !bundle || !ball || !player || !grid) return
+  // Part 34: the same holds for a player's own profile.
+  if (!(state.useWorker || state.learn || state.profile) || !rolloutClient || !bundle || !ball || !player || !grid) return
   const lie = state.lieOverride ?? lieAt(bundle, ball)
   if (lie < 1 || lie > 4) return
   rolloutClient.setBundle(bundle)

@@ -4,6 +4,7 @@ import { HoleScreen } from './components/HoleScreen'
 import { Home } from './components/Home'
 import { Loading } from './components/Loading'
 import { loadBundle, loadPlayer } from './lib/loader'
+import { makePlayer } from './lib/profile'
 import { prewarmTiles } from './lib/tiles'
 import { useStore } from './store'
 
@@ -36,7 +37,11 @@ export default function App() {
 
   useEffect(() => {
     loadPlayer()
-      .then((player) => useStore.setState({ player }))
+      .then((base) => {
+        // Part 34: the player in force is the shipped one, or the one made from a saved profile.
+        const { profile } = useStore.getState()
+        useStore.setState({ basePlayer: base, player: profile ? makePlayer(base, profile) : base })
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
   }, [])
 

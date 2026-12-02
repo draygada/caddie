@@ -253,3 +253,63 @@ describe('worker wiring (part 12 slice 6)', () => {
     expect(useStore.getState().recommendation?.source).toBe('grid')
   })
 })
+
+describe('profile (part 34)', () => {
+  const bundle = readToyBundle()
+  const tee = { x: bundle.meta.tee_xy[0], y: bundle.meta.tee_xy[1] }
+  const flush = () => new Promise((r) => setTimeout(r, 0))
+  afterEach(() => setRolloutClient(null))
+
+  it('starts with no profile and not onboarded', () => {
+    expect(useStore.getState().profile).toBeNull()
+    expect(useStore.getState().onboarded).toBe(false)
+    expect(useStore.getState().basePlayer).toBeNull()
+  })
+
+  it('setProfile puts the made player in force and marks the flow done; null returns the shipped player', () => {
+    const base = toyPlayerDoc()
+    const id = base.club_order[0]
+    useStore.setState({ basePlayer: base, player: base })
+    useStore.getState().setProfile({ handicap: 20, spread: 'average', carries_m: { [id]: base.clubs[id].mu_c * 0.5 } })
+    const s = useStore.getState()
+    expect(s.onboarded).toBe(true)
+    expect(s.player?.clubs[id].mu_c).toBeCloseTo(base.clubs[id].mu_c * 0.5, 9)
+    expect(s.player?.handicap).toBe(20)
+    expect(s.basePlayer).toBe(base)
+    useStore.getState().setProfile(null)
+    expect(useStore.getState().player).toBe(base)
+    expect(useStore.getState().profile).toBeNull()
+    expect(useStore.getState().onboarded).toBe(true)
+  })
+
+  it('saves the profile and the onboarded flag with the log', () => {
+    const saved = useStore.persist.getOptions().partialize?.(useStore.getState()) as Record<string, unknown>
+    expect(Object.keys(saved)).toEqual(expect.arrayContaining(['logs', 'learn', 'scoreFix', 'profile', 'onboarded']))
+    expect(saved).not.toHaveProperty('player')
+  })
+
+  it('with a profile every recommendation goes to the worker, and a new profile asks again', async () => {
+    const calls: Player[] = []
+    setRolloutClient({
+      setBundle: () => undefined,
+      recommend: (player: Player) => {
+        calls.push(player)
+        return Promise.resolve({ club: 'test7i', dir_deg: 0, expected_strokes: 3, baseline_pin_strokes: 3, q: new Float32Array(0) })
+      },
+      terminate: () => undefined,
+    })
+    const base = toyPlayerDoc()
+    useStore.setState({ bundle, basePlayer: base, player: base })
+    useStore.getState().setBall(tee)
+    await flush()
+    expect(calls).toHaveLength(0)
+    useStore.getState().setProfile({ handicap: null, spread: 'wide', carries_m: {} })
+    await flush()
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toBe(useStore.getState().player)
+    expect(useStore.getState().recommendation?.source).toBe('worker')
+    useStore.getState().setProfile({ handicap: null, spread: 'tight', carries_m: {} })
+    await flush()
+    expect(calls).toHaveLength(2)
+  })
+})
