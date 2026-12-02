@@ -1,6 +1,6 @@
 # Part 25: Play screen redesign
 
-Branch `part/25-play-redesign`. Scope: `app/src/store.ts`, `app/src/playStore.test.ts`, `app/src/components/PlaySheet.tsx`, `BagScreen.tsx`, `HolePill.tsx`, `Profile.tsx`, `Loading.tsx` and their tests, `HoleScreen.tsx`, `HoleMap.tsx`, `AimTarget.tsx`, `Home.tsx`, `App.tsx`, `app/src/index.css`. Depends on parts 15, 21, 22, 24.
+Branch `part/25-play-redesign`. Scope: `app/package.json`, `app/src/components/ui/`, `app/src/store.ts`, `app/src/playStore.test.ts`, `app/src/components/PlaySheet.tsx`, `BagScreen.tsx`, `HolePill.tsx`, `Profile.tsx`, `Loading.tsx` and their tests, `HoleScreen.tsx`, `HoleMap.tsx`, `AimTarget.tsx`, `Home.tsx`, `App.tsx`, `app/src/index.css`. Depends on parts 15, 21, 22, 24.
 
 ## Purpose
 
@@ -20,16 +20,23 @@ On the course the Play panel took too much of the screen and carried too much. T
 2. The map, everything between the pill and the bar. The two distances stay on the aim line (part 22). One map button, top left, shows or hides the shot spread (the finish dots); it starts off.
 3. The bar, about 72 px plus the safe area: the recommended club on the left, the score for this hole in the middle under the swipe handle, and the mark button on the right.
 
-**Play, swiped up.** The bar stays on top with a pencil beside the score; tapping it turns the score into a stepper, with Undo last shot. Under the bar: a histogram of 1,000 simulated scores for the hole from here, the expected score (strokes so far plus expected strokes from here), and "Why this shot": the aim in words, where 200 shots with this club finish, and what the same club at the pin would cost. Last: End round, a red button, which asks for confirmation in a dialog before going back to the home page, and the GPS accuracy. Course learning is always on in Play, so there is no switch for it, and the export button is not shown.
+**Play, swiped up.** The bar stays on top with a pencil beside the score; tapping it turns the score into a number field typed on the phone's number keyboard (Enter or leaving the field saves it). Undo last shot sits in the sheet whenever a shot has been recorded. Under the bar: a histogram of 1,000 simulated scores for the hole from here, the expected score (strokes so far plus expected strokes from here), and "Why this shot": the aim in words, where 200 shots with this club finish, and what the same club at the pin would cost. Last: End round, a red button, which asks for confirmation in a dialog before going back to the home page, and the GPS accuracy. Course learning is always on in Play, so there is no switch for it, and the export button is not shown.
 
 **Bag (a small dialog).** Opened by the mark button, over the map. It asks which club was just hit. The clubs are in three labelled rows: Woods (driver, fairway woods, hybrids), Irons, Wedges. The club whose average distance is closest to the distance covered is selected to start with. One switch, "Penalty stroke on this shot". Cancel and Confirm.
+
+## Components from 21st.dev
+
+Two, chosen by the owner, kept in `app/src/components/ui/`:
+
+- `drawer.tsx`, from the wensity Drawer, which wraps Base UI's Drawer. The Play sheet is this drawer, always open and not modal, with two snap points: the bar, and 72% of the screen. It follows the finger and settles on the nearer point. Adds the dependencies `@base-ui/react`, `clsx` and `tailwind-merge`. The original's close button, title bar and backdrop are left out, because the sheet never closes and the map stays usable beside it.
+- `number-flow.tsx`, from Number Flow: the score's digits roll when it changes. Only the rolling digits are used; the original's plus and minus buttons are not.
 
 ## How a shot is recorded
 
 The mark button means "my ball is where I am standing". Confirm in the Bag records one finished shot: from the last marked spot (the selected tee if this is the first shot of the hole) to the current position, with the chosen club. This replaces Hit and "Ball is here" in Play.
 
 - The aim of a recorded shot is the grid recommendation at its start, because the player is not asked for it. Part 15 learning rules are unchanged, so a penalty shot, a shot ending on the green, or a poor fix is recorded but not learned from.
-- Score for the hole = recorded shots + penalty strokes + the player's correction from the stepper. Putts are added with the stepper.
+- Score for the hole = recorded shots + penalty strokes + the player's correction, typed into the score field. Putts are added by typing the final score.
 - Undo removes the last recorded shot and leaves the one before it closed.
 
 ## Slices
