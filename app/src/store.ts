@@ -80,6 +80,8 @@ export interface State {
   dropLastShot: (now?: number) => void
   /** Part 25: set the score for the hole being played; stored as a correction to the count. */
   setScore: (n: number, now?: number) => void
+  /** Part 25: zero today's scores; today's shots move to an archived key and are still learned from. */
+  startOver: (now?: number) => void
   clearLog: (key: string) => void
   setLearn: (on: boolean) => void
 }
@@ -142,6 +144,18 @@ function countedStrokes(log: LoggedShot[]): number {
 export function holeScore(s: Pick<State, 'logs' | 'hole' | 'scoreFix'>, now = Date.now()): number {
   const key = logKey(now, s.hole)
   return Math.max(0, countedStrokes(s.logs[key] ?? EMPTY_LOG) + (s.scoreFix[key] ?? 0))
+}
+
+/** "2026-11-17:" for the day of `now`: the prefix of every round key played that day. */
+function dayPrefix(now: number): string {
+  return logKey(now, '')
+}
+
+/** Part 25: true when today has a recorded shot or a typed score, on any hole. */
+export function roundToday(s: Pick<State, 'logs' | 'scoreFix'>, now = Date.now()): boolean {
+  const day = dayPrefix(now)
+  const live = (key: string) => key.startsWith(day) && !key.includes('@')
+  return Object.keys(s.logs).some((key) => live(key) && s.logs[key].length > 0) || Object.keys(s.scoreFix).some((key) => live(key) && s.scoreFix[key] !== 0)
 }
 
 /** Part 25: where the shot being marked started: the end of the last one, or the selected tee. */
@@ -308,6 +322,17 @@ export const useStore = create<State>()(
     const { logs, hole, scoreFix } = get()
     const key = logKey(now, hole)
     set({ scoreFix: { ...scoreFix, [key]: Math.max(0, Math.round(n)) - countedStrokes(logs[key] ?? EMPTY_LOG) } })
+  },
+  startOver: (now = Date.now()) => {
+    const { logs, scoreFix } = get()
+    const day = dayPrefix(now)
+    const live = (key: string) => key.startsWith(day) && !key.includes('@')
+    const nextLogs: Record<string, LoggedShot[]> = {}
+    for (const [key, log] of Object.entries(logs)) {
+      if (!live(key)) nextLogs[key] = log
+      else if (log.length > 0) nextLogs[`${key}@${now}`] = log
+    }
+    set({ logs: nextLogs, scoreFix: Object.fromEntries(Object.entries(scoreFix).filter(([key]) => !live(key))) })
   },
   clearLog: (key) => {
     set({ logs: Object.fromEntries(Object.entries(get().logs).filter(([k]) => k !== key)) })

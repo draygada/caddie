@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 
 import type { HoleBundle, Meta } from '../lib/types'
-import { type HoleId, type Screen, useStore } from '../store'
+import { type HoleId, roundToday, type Screen, useStore } from '../store'
 import { distanceToPinM, toYards } from './CaddiePanel'
 import { Profile } from './Profile'
 
@@ -36,6 +36,9 @@ export const MODES_ON_HOME: { screen: Exclude<Screen, 'home'>; where: string; ti
     body: 'Put the ball anywhere on a hole. See the best club and aim from there, then play the hole out.',
   },
 ]
+
+/** Shown on the Play setup step when today already has a score or a recorded shot. */
+export const RESUME_NOTE = 'You have a round from today. Continue keeps its score; Start over sets it back to zero.'
 
 /** "342 yd": the hole from this tee. */
 export function teeYards(meta: Meta, tee: string): string {
@@ -118,6 +121,9 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
   const setTee = useStore((s) => s.setTee)
   const [picked, setPicked] = useState<Exclude<Screen, 'home'> | null>(null)
   const [profile, setProfile] = useState(false)
+  const logs = useStore((s) => s.logs)
+  const scoreFix = useStore((s) => s.scoreFix)
+  const startOver = useStore((s) => s.startOver)
 
   // The round is holes 10 to 12: entering setup from anything else starts on 10.
   useEffect(() => {
@@ -130,6 +136,8 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
   if (picked && mode) {
     const blocked = startBlocked(bundle, hole, error)
     const meta = !blocked && bundle ? bundle.meta : null
+    // Only Play keeps a score, so only Play can have a round to pick up.
+    const resume = picked === 'play' && roundToday({ logs, scoreFix })
     return (
       <main className="safe-top safe-bottom flex h-full flex-col bg-surface px-5 text-ink">
         <div className="mx-auto flex h-full w-full max-w-md flex-col">
@@ -156,17 +164,36 @@ export function Home({ theme, onToggleTheme, error }: HomeProps) {
                 </svg>
               </div>
             </div>
+            {resume && (
+              <p className="text-caption text-ink-2" role="status" data-testid="resume-note">
+                {RESUME_NOTE}
+              </p>
+            )}
             <div className="flex gap-2 pt-2">
-              <button type="button" className={`${SEGMENT} ${OFF} max-w-[112px]`} onClick={() => setPicked(null)}>
+              <button type="button" className={`${SEGMENT} ${OFF} ${resume ? 'max-w-[72px]' : 'max-w-[112px]'}`} onClick={() => setPicked(null)}>
                 Back
               </button>
+              {resume && (
+                <button
+                  type="button"
+                  disabled={blocked !== null}
+                  className={`${SEGMENT} ${OFF} disabled:opacity-40`}
+                  onClick={() => {
+                    startOver()
+                    setScreen(picked)
+                  }}
+                  data-testid="start-over"
+                >
+                  Start over
+                </button>
+              )}
               <button
                 type="button"
                 disabled={blocked !== null}
                 className={`${SEGMENT} bg-rec font-semibold text-rec-ink disabled:opacity-40`}
                 onClick={() => setScreen(picked)}
               >
-                Confirm
+                {resume ? 'Continue' : 'Confirm'}
               </button>
             </div>
           </div>
