@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Cardinal Golf Caddie logo</title>
+  <desc id="desc">A minimalist golf ball mark with Cardinal red circular arcs, black dimples, and a Stanford-inspired S and tree.</desc>
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+
+  <!-- Open golf-ball outline -->
+  <path d="M248 318 A370 370 0 0 1 779 247"
+        fill="none" stroke="#C41E3A" stroke-width="23" stroke-linecap="round"/>
+  <path d="M782 755 A370 370 0 0 1 250 713"
+        fill="none" stroke="#C41E3A" stroke-width="23" stroke-linecap="round"/>
+
+  <!-- Dimple pattern -->
+  <g fill="#000000">
+    <ellipse cx="286" cy="357" rx="13" ry="30" transform="rotate(28 286 357)"/>
+    <ellipse cx="246" cy="418" rx="13" ry="29" transform="rotate(19 246 418)"/>
+    <ellipse cx="263" cy="493" rx="14" ry="31" transform="rotate(17 263 493)"/>
+    <ellipse cx="225" cy="567" rx="13" ry="29" transform="rotate(8 225 567)"/>
+    <ellipse cx="260" cy="635" rx="14" ry="30" transform="rotate(-8 260 635)"/>
+    <ellipse cx="315" cy="692" rx="15" ry="31" transform="rotate(-28 315 692)"/>
+    <ellipse cx="385" cy="744" rx="15" ry="33" transform="rotate(-53 385 744)"/>
+    <ellipse cx="466" cy="778" rx="15" ry="34" transform="rotate(-72 466 778)"/>
+    <ellipse cx="554" cy="792" rx="15" ry="34"/>
+    <ellipse cx="641" cy="779" rx="15" ry="33" transform="rotate(70 641 779)"/>
+    <ellipse cx="716" cy="741" rx="14" ry="31" transform="rotate(53 716 741)"/>
+    <ellipse cx="758" cy="689" rx="13" ry="28" transform="rotate(37 758 689)"/>
+    <ellipse cx="326" cy="304" rx="10" ry="24" fill="#C41E3A" transform="rotate(53 326 304)"/>
+  </g>
+
+  <!-- Stanford-inspired block S -->
+  <path d="M430 318 H592
+           L650 376 V455 L603 502
+           L650 549 V648 L592 706
+           H430 L372 648 V571 H468
+           V618 H554 L581 591 V567
+           L544 530 H430 L372 472 V376 Z"
+        fill="#C41E3A" stroke="#C41E3A" stroke-width="7" stroke-linejoin="miter"/>
+  <path d="M444 337 H583 L631 384 V447 L577 501
+           L631 555 V640 L584 687 H438 L391 640 V590 H450
+           V631 H562 L600 593 V559 L554 514 H438
+           L391 467 V384 Z"
+        fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="miter"/>
+
+  <!-- Simplified white tree silhouette -->
+  <path d="M512 365
+           L500 391 L509 391 L488 414 L501 414
+           L477 440 L494 440 L466 466 L488 466
+           L457 493 L482 493 L451 519 L480 519
+           L444 547 L479 547 L450 573 L482 573
+           L462 599 L489 599 L478 625
+           L497 625 L497 661 L527 661 L527 625
+           L546 625 L535 599 L562 599 L542 573
+           L574 573 L545 547 L581 547 L548 519
+           L578 519 L547 493 L569 493 L539 466
+           L558 466 L529 440 L546 440 L521 414
+           L534 414 L515 391 L524 391 Z"
+        fill="#FFFFFF"/>
+  <path d="M512 654 V680" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round"/>
+</svg>
