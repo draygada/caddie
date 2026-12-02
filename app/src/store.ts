@@ -12,6 +12,7 @@ import { lieAt, policyAt, valueNearest } from './lib/grid'
 import type { Zone } from './lib/landingZone'
 import { learnedPlayer, type Observation } from './lib/learn'
 import { makePlayer, type Profile } from './lib/profile'
+import type { CloudData } from './lib/sync'
 import { type ActionOutcome, actionOutcome, createRolloutWorker, RolloutClient, type RolloutResult } from './lib/rollout'
 import { mulberry32 } from './lib/rng'
 import { clearAim, expectedPutts, locate, pinBearingDeg, sampleShot } from './lib/shot'
@@ -46,6 +47,8 @@ export interface State {
   profile: Profile | null
   /** Part 34: the first-run flow was finished or skipped. Persisted. */
   onboarded: boolean
+  /** Part 35: when the profile was last set, in ms; 0 for never. Persisted. */
+  profileAt: number
   bundle: HoleBundle | null
   ball: XY | null
   lieOverride: Lie | null
@@ -103,6 +106,8 @@ export interface State {
   setLearn: (on: boolean) => void
   /** Part 34: put a profile in force (null: the shipped player) and mark the flow done. */
   setProfile: (p: Profile | null) => void
+  /** Part 35: put a merged server document in force. */
+  applyCloud: (d: CloudData) => void
 }
 
 export const initialState = {
@@ -114,6 +119,7 @@ export const initialState = {
   basePlayer: null as Player | null,
   profile: null as Profile | null,
   onboarded: false,
+  profileAt: 0,
   bundle: null,
   ball: null,
   lieOverride: null,
@@ -416,15 +422,24 @@ export const useStore = create<State>()(
     set({ logs: Object.fromEntries(Object.entries(get().logs).filter(([k]) => k !== key)) })
   },
   setLearn: (learn) => set({ learn }),
+  applyCloud: (d) =>
+    set((s) => ({
+      logs: d.logs,
+      scoreFix: d.scoreFix,
+      onboarded: d.onboarded,
+      profile: d.profile,
+      profileAt: d.profile_at,
+      player: s.basePlayer ? (d.profile ? makePlayer(s.basePlayer, d.profile) : s.basePlayer) : s.player,
+    })),
   setProfile: (profile) =>
-    set((s) => ({ profile, onboarded: true, player: s.basePlayer ? (profile ? makePlayer(s.basePlayer, profile) : s.basePlayer) : s.player })),
+    set((s) => ({ profile, profileAt: Date.now(), onboarded: true, player: s.basePlayer ? (profile ? makePlayer(s.basePlayer, profile) : s.basePlayer) : s.player })),
     }),
     {
       name: LOG_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(logStorage),
       // Only the log and the toggle outlive the tab; player.json is never written (part 15).
-      partialize: (s) => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix, profile: s.profile, onboarded: s.onboarded }),
+      partialize: (s) => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix, profile: s.profile, onboarded: s.onboarded, profileAt: s.profileAt }),
     },
   ),
 )

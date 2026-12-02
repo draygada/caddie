@@ -183,7 +183,7 @@ describe('persistence', () => {
     first.useStore.getState().hitShot(undefined, T0)
     first.useStore.getState().setLearn(true)
     const saved = JSON.parse(storage.items.get(LOG_STORAGE_KEY) ?? '{}') as { state: Record<string, unknown> }
-    expect(Object.keys(saved.state).sort()).toEqual(['learn', 'logs', 'onboarded', 'profile', 'scoreFix']) // part 34 added two
+    expect(Object.keys(saved.state).sort()).toEqual(['learn', 'logs', 'onboarded', 'profile', 'profileAt', 'scoreFix']) // parts 34 and 35 added three
 
     vi.resetModules()
     const second = await import('./store')
