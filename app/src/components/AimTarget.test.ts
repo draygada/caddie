@@ -7,16 +7,17 @@ import { aimFeatures, restLabel, targetLabel } from './AimTarget'
 
 const aim: Aim = { club: '7i', dir_deg: 3, target: { x: 30, y: 40 }, toTargetM: 137.16, toPinM: 91.44, stop: { x: 30, y: 40 }, stopM: 137.16, restM: 91.44, custom: true }
 
-describe('labels on the map (part 22)', () => {
-  it('the target reads the club and the distance to it; the second line reads what is left', () => {
-    expect(targetLabel(aim)).toBe('7 iron · 150 yd')
-    // The pill carries no fairway or green share: where the shots finish is in the sheet.
-    expect(targetLabel(aim)).not.toContain('%')
-    expect(restLabel(aim)).toBe('100 yd to pin')
-    // Part 26: with the ring out of reach the pills say what the club does.
-    const far = { ...aim, toTargetM: 300, toPinM: 10, stopM: 137.16, restM: 182.88 }
-    expect(targetLabel(far)).toBe('7 iron · 150 yd')
-    expect(restLabel(far)).toBe('200 yd to pin')
+describe('labels on the map (part 22, reworded 2026-12-02)', () => {
+  it('the pill reads the distance to the target, then from the target to the pin', () => {
+    expect(targetLabel(aim)).toBe('To target · 150 yd')
+    expect(restLabel(aim)).toBe('Target to pin · 100 yd')
+    expect(targetLabel(aim)).not.toContain('7 iron') // the club is in the top bar
+  })
+
+  it('both distances are measured from the ring, even when it is past every club', () => {
+    const far = { ...aim, toTargetM: 274.32, toPinM: 9.144, stopM: 137.16, restM: 182.88 }
+    expect(targetLabel(far)).toBe('To target · 300 yd')
+    expect(restLabel(far)).toBe('Target to pin · 10 yd')
   })
 })
 
