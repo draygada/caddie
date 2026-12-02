@@ -60,10 +60,11 @@ export function aimFeatures(meta: Meta, ball: XY, aim: Aim | null, finishes: Act
     properties: { kind: 'dot', penalty: f.penalty },
     geometry: { type: 'Point' as const, coordinates: lonLat(meta, f) },
   }))
-  // The solid line ends where the ball stops; if the ring is somewhere else, a thin line runs on to it.
+  // The solid line ends where the ball stops; if the ring is somewhere else, a thin line runs on
+  // to it, so the lines always meet at the ring: ball, stop, ring, pin.
   const apart = aim.stop.x !== aim.target.x || aim.stop.y !== aim.target.y
   const reach = apart ? [line('reach', aim.stop, aim.target)] : []
-  return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.stop, pin), ...reach, line('aim', ball, aim.stop)] }
+  return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.target, pin), ...reach, line('aim', ball, aim.stop)] }
 }
 
 /** A small dot on the caddie's aim point with its label under it. */
@@ -253,12 +254,24 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
     ringRef.current.setLngLat(at)
     // The club's pill sits where the ball stops, which is the ring unless the ring is out of reach.
     targetPillRef.current?.setLngLat(lonLat(meta, aim.stop))
-    const mid = { x: (aim.stop.x + meta.pin_xy[0]) / 2, y: (aim.stop.y + meta.pin_xy[1]) / 2 }
+    // What is left to the pin: on the dashed line while the ball stops at the ring. When it stops
+    // somewhere else the figure is from there, not from the ring, so it goes on a second line of
+    // the club's pill and the pill on the dashed line is hidden.
+    const apart = aim.stop.x !== aim.target.x || aim.stop.y !== aim.target.y
+    const mid = { x: (aim.target.x + meta.pin_xy[0]) / 2, y: (aim.target.y + meta.pin_xy[1]) / 2 }
     restPillRef.current?.setLngLat(lonLat(meta, mid))
     const t = targetPillRef.current?.getElement()
     const r = restPillRef.current?.getElement()
-    if (t) t.textContent = targetLabel(aim, outcome?.share)
-    if (r) r.textContent = restLabel(aim)
+    if (t) {
+      t.style.whiteSpace = 'pre'
+      t.style.textAlign = 'center'
+      t.style.borderRadius = apart ? '14px' : ''
+      t.textContent = apart ? `${targetLabel(aim, outcome?.share)}\n${restLabel(aim)}` : targetLabel(aim, outcome?.share)
+    }
+    if (r) {
+      r.textContent = restLabel(aim)
+      r.style.display = apart ? 'none' : ''
+    }
   }, [map, bundle, ball, aim, outcome, setTarget])
 
   useEffect(
