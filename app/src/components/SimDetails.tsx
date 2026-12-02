@@ -27,6 +27,15 @@ export function simShotLine(shot: SimShot, index: number): string {
   return `${index + 1}. ${chipText(shot.club)}, ${yd} yd, ${WHERE[shot.endLie]}${shot.penalty ? ', penalty' : ''}`
 }
 
+/** What the notice above the bar says when the last shot cost a penalty stroke, or null. */
+export function penaltyNotice(shot: SimShot | undefined): { title: string; message: string } | null {
+  if (!shot?.penalty) return null
+  return {
+    title: shot.endLie === 6 ? 'In the water' : 'Out of bounds',
+    message: 'One penalty stroke added. Your next shot is from the drop.',
+  }
+}
+
 /** "20 ft from the pin, 1.9 putts expected": what the green adds to the score. */
 export function puttLine(distanceM: number, putts: number): string {
   return `${Math.round(distanceM / 0.3048)} ft from the pin, ${putts.toFixed(1)} putts expected`
