@@ -16,7 +16,7 @@ The finish dots of part 22 are how the player sees their own choice: they are dr
 - **Colour: how good the spot is.** Hot is where to land. The cell's expected strokes to hole out (the value grid) is compared with the typical result of this shot, which is the median strokes to go over the simulated finishes. A cell that good or better takes the yellow stop (`--h3`); a cell one stroke or more worse takes the blue stop (`--h1`); in between it runs through teal. One stroke is the span because it is what a penalty costs. Water and out of bounds cells are always red (`--h5`). The dark blue stop is not used: over grass it reads as shadow.
 - **Why the median and not the best cell.** On the hole 10 tee shot the fairway cells in reach run from 3.55 to 4.06 strokes to go. Measured against the single best cell most of the fairway came out teal and could not be seen on the grass; measured against the median it is yellow, with the rough cooling toward blue.
 - **Opacity: how likely the spot is.** The number of finishes in the cell and its eight neighbours, as a share of the zone's largest such count; the square root of that share times 0.7. The middle of the zone is solid and the rare misses fade out. 0.7 is above the 0.55 of `docs/design.md` section 5 because the zone is a small patch and has to read in sunlight; the square root keeps the edge of the zone from vanishing.
-- **Cells are drawn as the 5 m squares they are**, not smoothed, as in `docs/design.md` section 5.
+- **Drawn smooth.** The owner asked for a smooth patch, not squares. Each cell's colour and opacity are spread with a Gaussian of one cell (5 m) standard deviation and painted to an image at 4 pixels per cell, laid on the map as a picture. The edge of the zone fades to nothing over about two cells. This sets aside the "do not smooth" rule of `docs/design.md` section 5 for the zone only; the trade is that the picture looks more precise than a 5 m grid is. 21st.dev was searched for a component to do this and has none that draws in map coordinates (its heat maps are chart grids and a decorative shader), so it is done in `landingZone.ts`.
 - The zone sits under the aim line, the ring and the two distance pills, and above the terrain outlines.
 
 The recommended club is already written on the ring's pill and in the bar (parts 22 and 25); this part does not add another label.
@@ -35,7 +35,10 @@ export const ZONE_SPAN_STROKES = 1
 export const ZONE_MAX_OPACITY = 0.7
 export interface ZoneCell { r: number; c: number; t: number; opacity: number; penalty: boolean } // t in [0, 1], 0 is a good spot
 export function landingZone(b: HoleBundle, finishes: { x: number; y: number }[]): ZoneCell[]
-export function zoneFeatures(meta: Meta, cells: ZoneCell[]): FeatureCollection // one square per cell, with `colour` and `opacity`
+export const ZONE_PX_PER_CELL = 4
+export const ZONE_BLUR_CELLS = 1 // Gaussian standard deviation, in cells
+export interface ZoneRaster { width: number; height: number; data: Uint8ClampedArray; x0: number; y0: number; x1: number; y1: number } // RGBA, row 0 at the far (high y) edge; the box in grid metres
+export function zoneRaster(meta: Meta, cells: ZoneCell[]): ZoneRaster | null
 
 // lib/heatmap.ts
 export function rampColour(t: number): RGB // the six stops, t clamped to [0, 1]
@@ -44,7 +47,7 @@ export function rampColour(t: number): RGB // the six stops, t clamped to [0, 1]
 ## Slices
 
 1. **Zone cells.** `rampColour` and `landingZone`. Tests on the toy hole: a single finish gives its cell and the neighbours inside the grid; a cell as good as the median finish has `t` 0 and a cell a stroke or more worse has `t` 1; water and out of bounds cells are marked as penalty cells; a cell with no value is left out; the largest opacity is 0.7 and a cell with fewer finishes nearby is fainter; no finishes gives no cells.
-2. **Features.** `zoneFeatures`. Tests: one closed five-point square per cell at the cell's corners, carrying its colour and opacity.
+2. **Raster.** `zoneRaster` (it replaced `zoneFeatures`, one square per cell, when the owner asked for a smooth patch). Tests: no cells gives null; the image covers the cells plus a margin; a lone cell is its own colour, most opaque at its centre and clear at the image edge; between a yellow and a blue cell the colour is in between.
 3. **Recommended outcome.** `recommendedOutcome` in the store: the 200 shots of the caddie's own club and aim, whatever the target. Tests: equal to `currentOutcome` before the target moves; unchanged after `setTarget` and `setAimClub`, while `currentOutcome` changes.
 4. **Map and sheet.** The fill layer in `AimTarget`, the toggle in `HoleMap`, `panelParts` (`landingZone`, beside `spreadToggle`), the legend in `PlayDetails`.
 
