@@ -107,7 +107,8 @@ describe('zoneRaster', () => {
     const z = zoneRaster(b.meta, [lone])
     if (!z) throw new Error('no raster')
     const centre = px(z, 14, 14)
-    expect(centre.slice(0, 3)).toEqual([232, 212, 90])
+    // Red is where to land.
+    expect(centre.slice(0, 3)).toEqual([179, 38, 30])
     // The strongest pixel is as opaque as the strongest cell, so smoothing does not wash the zone out.
     expect(Math.max(...Array.from(z.data).filter((_, i) => i % 4 === 3))).toBe(Math.round(255 * 0.4))
     expect(centre[3]).toBeGreaterThan(px(z, 18, 14)[3])
@@ -117,12 +118,22 @@ describe('zoneRaster', () => {
     expect(px(z, 14, 13)[3]).toBe(centre[3])
   })
 
-  it('blends between a yellow cell and a blue one beside it', () => {
+  it('leaves water and out of bounds cells clear', () => {
+    expect(zoneRaster(b.meta, [{ r: 1, c: 2, t: 1, opacity: 0.4, penalty: true }])).toBeNull()
+    const z = zoneRaster(b.meta, [lone, { r: 1, c: 9, t: 1, opacity: 0.4, penalty: true }])
+    if (!z) throw new Error('no raster')
+    // The picture is sized to the cells that are drawn.
+    expect(z.width).toBe(28)
+  })
+
+  it('blends between a red cell and a yellow one beside it', () => {
     const z = zoneRaster(b.meta, [lone, { r: 1, c: 3, t: 1, opacity: 0.4, penalty: false }])
     if (!z) throw new Error('no raster')
-    const red = px(z, 15, 14)[0]
-    expect(red).toBeLessThan(232)
-    expect(red).toBeGreaterThan(46)
-    expect(px(z, 10, 14)[0]).toBeGreaterThan(px(z, 21, 14)[0])
+    // Green channel: 38 in the red stop, 212 in the yellow one.
+    const green = px(z, 15, 14)[1]
+    expect(green).toBeGreaterThan(38)
+    expect(green).toBeLessThan(212)
+    expect(px(z, 10, 14)[1]).toBeLessThan(px(z, 21, 14)[1])
+    expect(px(z, 26, 14).slice(0, 3)).toEqual([232, 212, 90])
   })
 })

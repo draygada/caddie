@@ -23,20 +23,18 @@ export interface ZoneCell {
   /** 0 is as good as the typical finish or better, 1 is `ZONE_SPAN_STROKES` or more worse. */
   t: number
   opacity: number
-  /** Water or out of bounds: drawn in the last stop, red, whatever `t` is. */
+  /** Water or out of bounds: part of the zone, but left clear in the picture. */
   penalty: boolean
 }
 
 /**
- * A good spot takes the yellow stop and a stroke worse the blue one. The dark blue stop is
- * left out: over grass it reads as shadow.
+ * Red is where to land (the owner's choice, like a weather heat map): a good spot takes the
+ * last stop, red, and a stroke worse takes the yellow one, through orange.
  */
-const BEST_STOP = 3
-const WORST_STOP = 1
+const BEST_STOP = STOPS.length - 1
+const WORST_STOP = 3
 
-/** Hot is where to land. Red is kept for penalty cells. */
-export function zoneColour(z: Pick<ZoneCell, 't' | 'penalty'>): RGB {
-  if (z.penalty) return STOPS[STOPS.length - 1]
+export function zoneColour(z: Pick<ZoneCell, 't'>): RGB {
   return rampColour((BEST_STOP - z.t * (BEST_STOP - WORST_STOP)) / (STOPS.length - 1))
 }
 
@@ -117,7 +115,9 @@ export interface ZoneRaster {
  * The zone as a smooth picture: each cell's colour and opacity spread with a Gaussian, so the
  * patch has no squares and fades out at its edge. Colours are mixed weighted by opacity.
  */
-export function zoneRaster(meta: Meta, cells: ZoneCell[]): ZoneRaster | null {
+export function zoneRaster(meta: Meta, all: ZoneCell[]): ZoneRaster | null {
+  // The glow stops at the trouble: the terrain outlines already mark water and out of bounds.
+  const cells = all.filter((z) => !z.penalty)
   if (cells.length === 0) return null
   const k = ZONE_PX_PER_CELL
   const m = meta.cell_m
