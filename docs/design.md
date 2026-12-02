@@ -132,7 +132,7 @@ Pressing the button: the ball marker hops shot to shot at 600 ms per shot along 
 
 ## 5. Heatmap
 
-In the app this ramp is used by the landing zone of part 26, a small patch around the aim in Play, with its own rule (yellow for a spot as good as the shot's typical finish, down to blue one stroke worse, red for water and out of bounds). The whole-hole layer described below was removed from the app in part 21 and remains in the solver figures.
+In the app this ramp is used by the landing zone of part 26, a small patch around the aim in Play, with its own rule (yellow for a spot as good as the shot's typical finish, down to blue one stroke worse, red for water and out of bounds), and it is drawn smooth at the owner's request, unlike the cells rule below. The whole-hole layer described below was removed from the app in part 21 and remains in the solver figures.
 
 - **Ramp.** A warm sequential ramp (dark blue to teal to yellow to orange to red, the `--h0` to `--h5` stops) rather than viridis. Barua's AutoCarto 2022 study tested colour ramps over aerial imagery and found viridis performed poorly while a warm "ironbow" ramp was read fastest and most accurately ([Barua 2022](https://cartogis.org/docs/autocarto/2022/docs/presentations/session6_barua_presentation.pdf)). Sequential, monotonic in lightness, no red-green pairing, per the Matplotlib colormap guidance ([Matplotlib colormaps](https://matplotlib.org/stable/users/explain/colors/colormaps.html)).
 - **Domain.** Clamped to [par minus 1, par plus 3] strokes so the three holes share a scale and a colour means the same thing on each.
