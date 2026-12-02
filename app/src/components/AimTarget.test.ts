@@ -3,20 +3,26 @@ import { describe, expect, it } from 'vitest'
 import type { Aim } from '../lib/aim'
 import { testMeta } from '../lib/testBundle'
 import { gridToLonLat } from '../lib/geo'
-import { aimFeatures, restLabel, targetLabel } from './AimTarget'
+import { aimFeatures, pillPoints, restLabel, targetLabel } from './AimTarget'
 
 const aim: Aim = { club: '7i', dir_deg: 3, target: { x: 30, y: 40 }, toTargetM: 137.16, toPinM: 91.44, stop: { x: 30, y: 40 }, stopM: 137.16, restM: 91.44, custom: true }
 
-describe('labels on the map (part 22)', () => {
-  it('the target reads the club and the distance to it; the second line reads what is left', () => {
-    expect(targetLabel(aim)).toBe('7 iron · 150 yd')
-    // The pill carries no fairway or green share: where the shots finish is in the sheet.
-    expect(targetLabel(aim)).not.toContain('%')
-    expect(restLabel(aim)).toBe('100 yd to pin')
-    // Part 26: with the ring out of reach the pills say what the club does.
-    const far = { ...aim, toTargetM: 300, toPinM: 10, stopM: 137.16, restM: 182.88 }
-    expect(targetLabel(far)).toBe('7 iron · 150 yd')
-    expect(restLabel(far)).toBe('200 yd to pin')
+describe('labels on the map (part 22, reworded 2026-12-02)', () => {
+  it('each pill reads the yardage first, then what it measures', () => {
+    expect(targetLabel(aim)).toEqual({ yards: '150 yd', words: 'to target' })
+    expect(restLabel(aim)).toEqual({ yards: '100 yd', words: 'to pin' })
+  })
+
+  it('both distances are measured from the ring, even when it is past every club', () => {
+    const far = { ...aim, toTargetM: 274.32, toPinM: 9.144, stopM: 137.16, restM: 182.88 }
+    expect(targetLabel(far).yards).toBe('300 yd')
+    expect(restLabel(far).yards).toBe('10 yd')
+  })
+
+  it('each pill sits at the middle of the line it measures', () => {
+    const at = pillPoints({ x: 0, y: 0 }, { x: 20, y: 100 }, { x: 0, y: 300 })
+    expect(at.toTarget).toEqual({ x: 10, y: 50 })
+    expect(at.toPin).toEqual({ x: 10, y: 200 })
   })
 })
 
