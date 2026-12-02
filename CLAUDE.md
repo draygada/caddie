@@ -24,7 +24,7 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
 | Grid | 5 m cells, row-major, row 0 at the tee end. |
 | State | `(cell, lie)`, lie in {tee, fairway, rough, bunker, green}. Water and OB are terrain rules, not states. |
 | Action | `(club, direction)`. Directions: relative to the bearing from the ball to the pin, plus or minus 90 degrees in 2 degree steps, 91 values; direction 0 aims at the pin from anywhere. Clubs: 13 incl. partial wedges. Driver only from a tee (part 17). |
-| Transition | Land at sampled carry and lateral; look up lie at landing; add roll scaled by lie. Trees (part 17) stop a ball 2.5 m short of them, no penalty, while it is below a 15 m canopy: early in the climb, at the end of the descent, and anywhere on the roll. |
+| Transition | Land at sampled carry and lateral; look up lie at landing; add roll scaled by lie. Trees (part 17) stop a ball 2.5 m short of them, no penalty, while it is below a 15 m canopy: early in the climb, at the end of the descent, and anywhere on the roll. A shot from a tee lie is never stopped on the climb (part 30). |
 | Dispersion | Direction N(mu_theta, sigma_theta), mu_theta a per club offset (part 28; 0 before it). Carry = mu_c (1 + sigma_d X), X ~ (1-p) N(0,1) + p N(-2,1). Roll N(mu_r, sigma_r). |
 | Data | 50 shots each SW, 9i, 7i, 5-hybrid; 100 driver; 20 rough 7i. Source: STMax launch monitor export. Canonical CSV columns `club, carry_m, total_m, lateral_m, lie, date`. |
 | Fit | Conjugate Bayesian update (Ch 4.2) for carry, direction, roll from a Broadie-Ko skill-band prior; the posterior sufficient statistics are stored in `player.json`. scipy MLE for p with mishit mean fixed at -2, p in [0.02, 0.25]. Unsampled clubs linear in carry. |
@@ -136,8 +136,9 @@ App (branch `part/1x-...`): see `app/CLAUDE.md`.
 | 25 | `docs/parts/25-play-redesign.md` | `PlaySheet.tsx`, `BagScreen.tsx`, `HolePill.tsx`; Play as a map with one thin bar, shots recorded in one step |
 | 26 | `docs/parts/26-landing-zone.md` | `landingZone.ts`, `AimTarget.tsx`; a circle around the best places to aim |
 | 29 | `docs/parts/29-simulate-shots.md` | `SimDetails.tsx`, `ClubPicker.tsx`, `SimTrail.tsx`; Simulate on the Play screen, one chosen shot at a time |
+| 30 | `docs/parts/30-tee-clears-trees.md` | `mdp.py`, `value_iteration.py`, `online.py`, `shot.ts`; a teed shot is not stopped by trees on the climb |
 
-Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12. Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
+Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12. Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
 
 Repo: https://github.com/draygada/caddie (private). Python 3.12, Node 20. Handicap 15. Driver is always hit off a tee on the simulator; every other club off the mat.
 
