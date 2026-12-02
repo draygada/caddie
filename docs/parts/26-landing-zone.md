@@ -12,7 +12,7 @@ On the course the player wants to see where to aim, not only a line and a ring. 
 
 - **The options.** From the ball, every club the player may hit from this lie, aimed from 30 degrees left of the pin to 30 degrees right in 2 degree steps. Each option is scored by its expected strokes to hole out: 200 simulated shots, each costing one stroke plus the value grid where it finishes (the same rollout as part 12, with the same 200 random draws for every option, so two options are compared on the same luck).
 - **The good ones.** The best option, and every option within a tenth of a stroke of it. A tenth is a display choice: small enough that nothing in the circle costs a real stroke over a few holes, large enough that the circle is not a single dot when the model cannot tell two aims apart. The caddie's own pick is always counted as a good one, so the ring it draws is never outside the circle.
-- **The circle.** Each good option has an aim point: the club's average distance along its line. The circle is an ellipse around those points, turned to lie along them, with one cell (5 m) of margin. With one club it is a strip across the line of play (aim anywhere along it); when two clubs are both good it is deeper. When aim matters a lot it is small; when the player's spread is so wide that aim hardly matters it is wide, which is the honest picture.
+- **The circle.** Each good option has an aim point: the club's average distance along its line. The circle is an ellipse around those points, turned to lie along them, with two cells (10 m) of margin, because nobody aims to within less than that and a thinner strip was hard to see. With one club it is a strip across the line of play (aim anywhere along it); when two clubs are both good it is deeper. When aim matters a lot it is small; when the player's spread is so wide that aim hardly matters it is wide, which is the honest picture.
 - **Drawn** as a solid white outline with a dark casing and a faint white fill, so it reads over grass in sunlight. Nothing in it is red.
 - **It belongs to the caddie.** It does not move when the player drags the ring or picks a club; it moves when the ball does. It is worked out once per 5 m cell the ball is in.
 - **The caddie's aim.** Once the player moves the ring or picks another club, a small marker labelled "Caddie" with the recommended club stays at the caddie's aim point.
@@ -47,6 +47,7 @@ export const AIM_ZONE_DIRS: number[]         // -30 to 30 degrees in steps of 2
 export interface AimOption { club: string; dir_deg: number; expected: number; at: XY } // `at` is the aim point
 export function aimOptions(b, player, ball, lie, mode): AimOption[]
 export function goodAims(options: AimOption[], keep?: XY): XY[]   // aim points within AIM_ZONE_STROKES of the best, plus `keep`
+export const AIM_ZONE_MARGIN_CELLS = 2
 export function aimZone(meta: Meta, points: XY[]): Zone | null    // the ellipse around them
 
 // lib/landingZone.ts (pure): the ellipse type and its drawing, shared
@@ -65,7 +66,7 @@ export function targetLabel(aim: Aim, share?: ActionOutcome['share']): string
 ## Slices
 
 1. **Aim options and the good ones.** `aimOptions`, `goodAims`. Tests on a strip hole: every allowed club at every direction is scored; the best is kept; an option more than a tenth of a stroke worse is dropped; the caddie's point is always kept.
-2. **The circle.** `aimZone` with `zoneFeatures`. Tests: no points gives null; every point is inside; a lone point gives a circle of one cell radius; points strung across the hole give an ellipse lying across it.
+2. **The circle.** `aimZone` with `zoneFeatures`. Tests: no points gives null; every point is inside; a lone point gives a circle of two cells radius; points strung across the hole give an ellipse lying across it.
 3. **Recommended aim and the zone in the store.** `recommendedAim` and `currentAimZone`. Tests: the aim is equal to the aim in force before the target moves and unchanged after `setTarget` and `setAimClub`; the zone is the same object for two ball positions in one cell and does not change when the target moves.
 4. **Map and sheet.** The layers in `AimTarget`, the "Caddie" marker, the number on the ring's pill, the legend in `PlayDetails`. Tests on `targetLabel` and the legend copy.
 5. **Top bar.** `CaddieBox` and `caddieBoxLines` inside `HolePill`, which becomes the full width bar; the two map buttons under it. Tests: the two lines for an aim; the fallback lines without one.
