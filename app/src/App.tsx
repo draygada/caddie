@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { HoleScreen } from './components/HoleScreen'
 import { Home } from './components/Home'
 import { Loading } from './components/Loading'
+import { Onboarding } from './components/Onboarding'
 import { loadBundle, loadPlayer } from './lib/loader'
 import { makePlayer } from './lib/profile'
 import { prewarmTiles } from './lib/tiles'
@@ -25,6 +26,8 @@ export default function App() {
   const player = useStore((s) => s.player)
   const [error, setError] = useState<string | null>(null)
   const [theme, setTheme] = useState<'light' | 'dark'>(readTheme)
+  // Part 34: the first-run flow, once. It stays up through its last step after the profile is saved.
+  const [intro, setIntro] = useState(() => !useStore.getState().onboarded)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -71,6 +74,7 @@ export default function App() {
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
   // Part 25: the mark alone until the player has loaded, so the first screen never jumps.
   if (player === null && !error) return <Loading />
+  if (intro && !error) return <Onboarding onDone={() => setIntro(false)} />
   if (screen === 'home') return <Home theme={theme} onToggleTheme={toggleTheme} error={error} />
   return <HoleScreen screen={screen} error={error} />
 }
