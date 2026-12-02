@@ -31,12 +31,14 @@ export interface PanelParts {
   gps: boolean
   /** Part 25: a map button shows or hides the shot spread, which starts hidden. */
   spreadToggle: boolean
+  /** Part 26: the landing zone, the caddie's recommendation as a small heat map. */
+  landingZone: boolean
 }
 
 export function panelParts(screen: HoleMode): PanelParts {
   return screen === 'play'
-    ? { logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true }
-    : { logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false }
+    ? { logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true, landingZone: true }
+    : { logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false, landingZone: false }
 }
 
 /** What the panel says before there is a ball. */

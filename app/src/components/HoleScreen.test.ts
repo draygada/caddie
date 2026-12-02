@@ -5,11 +5,11 @@ import { EMPTY_BALL_TEXT, holeLine, nextHole, panelParts } from './HoleScreen'
 
 describe('panelParts (part 21)', () => {
   it('Simulate has Play it out and nothing that needs the course', () => {
-    expect(panelParts('simulate')).toEqual({ logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false })
+    expect(panelParts('simulate')).toEqual({ logger: false, learn: false, playItOut: true, gps: false, spreadToggle: false, landingZone: false })
   })
 
   it('Play has GPS, the shot logger and the learn switch, and no Play it out', () => {
-    expect(panelParts('play')).toEqual({ logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true })
+    expect(panelParts('play')).toEqual({ logger: true, learn: true, playItOut: false, gps: true, spreadToggle: true, landingZone: true })
   })
 
   it('the empty panel never tells a Simulate user to turn on GPS', () => {
@@ -33,6 +33,13 @@ describe('nextHole', () => {
     expect(nextHole(11)).toBe(12)
     expect(nextHole(12)).toBeNull()
     expect(nextHole('toy')).toBeNull()
+  })
+})
+
+describe('landing zone (part 26)', () => {
+  it('is drawn in Play and not in Simulate, which keeps the finish dots', () => {
+    expect(panelParts('play').landingZone).toBe(true)
+    expect(panelParts('simulate').landingZone).toBe(false)
   })
 })
 

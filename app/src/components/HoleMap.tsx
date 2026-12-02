@@ -1,6 +1,6 @@
 /**
  * Satellite map of the hole with the hole polygons. The strokes-to-go heatmap was removed
- * from the app in part 21.
+ * from the app in part 21; part 26 draws a small landing zone around the aim instead.
  * Until the store exists (part 11) the bundle comes in as a prop from App.
  */
 import {
@@ -190,7 +190,7 @@ export interface HoleMapProps {
   bundle: HoleBundle | null
   tee: string
   /** Part 21: which layers this mode carries. */
-  parts?: { logger: boolean; playItOut: boolean; gps: boolean; spreadToggle?: boolean }
+  parts?: { logger: boolean; playItOut: boolean; gps: boolean; spreadToggle?: boolean; landingZone?: boolean }
 }
 
 const ALL_PARTS = { logger: true, playItOut: true, gps: true }
@@ -296,7 +296,7 @@ export function HoleMap({ bundle, tee, parts = ALL_PARTS }: HoleMapProps) {
   return (
     <div ref={container} className="h-full w-full">
       {map && <BallMarker map={map} />}
-      {map && <AimTarget map={map} spread={spread} />}
+      {map && <AimTarget map={map} spread={spread} zone={!!parts.landingZone} />}
       {map && parts.playItOut && <PlayItOutLayer map={map} />}
       {map && parts.logger && <ShotLogLayer map={map} />}
       {map && parts.gps && <GpsLayer map={map} />}

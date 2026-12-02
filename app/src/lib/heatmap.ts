@@ -20,24 +20,25 @@ export const STOPS: readonly RGB[] = [
   [179, 38, 30],
 ]
 
+/** The ramp at `t` in [0, 1], clamped: 0 is the first stop, 1 the last. */
+export function rampColour(t: number): RGB {
+  const gaps = STOPS.length - 1
+  const u = Math.min(Math.max(t, 0), 1) * gaps
+  const k = Math.min(Math.floor(u), gaps - 1)
+  const f = u - k
+  const a = STOPS[k]
+  const b = STOPS[k + 1]
+  return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)]
+}
+
 /** Colour for a strokes-to-go value on the domain [par - 1, par + 3], clamped; NaN is transparent. */
 export function colourScale(par: number): (strokes: number) => RGBA {
   const lo = par - 1
   const hi = par + 3
-  const gaps = STOPS.length - 1
   return (strokes: number): RGBA => {
     if (Number.isNaN(strokes)) return [0, 0, 0, 0]
-    const t = Math.min(Math.max((strokes - lo) / (hi - lo), 0), 1) * gaps
-    const k = Math.min(Math.floor(t), gaps - 1)
-    const f = t - k
-    const a = STOPS[k]
-    const b = STOPS[k + 1]
-    return [
-      Math.round(a[0] + (b[0] - a[0]) * f),
-      Math.round(a[1] + (b[1] - a[1]) * f),
-      Math.round(a[2] + (b[2] - a[2]) * f),
-      255,
-    ]
+    const [r, g, b] = rampColour((strokes - lo) / (hi - lo))
+    return [r, g, b, 255]
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { END_ROUND, pinCostText, scoreBins, shareSegments } from './PlayDetails'
+import { END_ROUND, pinCostText, scoreBins, shareSegments, ZONE_LEGEND } from './PlayDetails'
 
 describe('sheet details (part 25)', () => {
   it('shifts the simulated strokes by the strokes already taken', () => {
@@ -31,5 +31,11 @@ describe('sheet details (part 25)', () => {
     expect(END_ROUND.title).toBe('End this round?')
     expect(END_ROUND.body).toMatch(/stay saved/)
     expect([END_ROUND.stay, END_ROUND.leave]).toEqual(['Keep playing', 'End round'])
+  })
+})
+
+describe('landing zone legend (part 26)', () => {
+  it('says what the two lines hold', () => {
+    expect(ZONE_LEGEND).toEqual({ title: 'Landing zone', inner: 'Solid line: half of these shots finish inside', outer: 'Dashed line: nine in ten' })
   })
 })
