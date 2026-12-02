@@ -12,7 +12,7 @@ import { gridToLonLat, lonLatToGrid } from '../lib/geo'
 import { zoneFeatures } from '../lib/landingZone'
 import { whenStyleReady } from '../lib/mapReady'
 import type { ActionOutcome } from '../lib/rollout'
-import { clubDisplayName, token } from '../lib/tokens'
+import { token } from '../lib/tokens'
 import type { Meta, XY } from '../lib/types'
 import { currentAim, currentAimZone, currentOutcome, recommendedAim, useStore } from '../store'
 import { insideGrid } from './BallMarker'
@@ -21,18 +21,26 @@ import { toYards } from './CaddiePanel'
 const SOURCE = 'aim-target'
 const ZONE = 'landing-zone'
 
-/** "Driver · 252 yd". Where the shots finish is in the sheet ("Why this shot"), not on the pill. */
-export function targetLabel(aim: Aim): string {
-  return `${clubDisplayName(aim.club)} · ${Math.round(toYards(aim.stopM))} yd`
+/** A pill's two parts: the yardage, and in much smaller type what it measures. */
+export interface PillLabel {
+  yards: string
+  words: string
 }
 
-/** The label on the caddie's aim point once the player has moved away from it. */
-export function caddieLabel(aim: Aim): string {
-  return `Caddie · ${clubDisplayName(aim.club)}`
+/** "150 yd to target": from the ball to the ring. The club is in the top bar, not on the pill. */
+export function targetLabel(aim: Aim): PillLabel {
+  return { yards: `${Math.round(toYards(aim.toTargetM))} yd`, words: 'to target' }
 }
 
-export function restLabel(aim: Aim): string {
-  return `${Math.round(toYards(aim.restM))} yd to pin`
+/** "100 yd to pin": from the ring to the pin. */
+export function restLabel(aim: Aim): PillLabel {
+  return { yards: `${Math.round(toYards(aim.toPinM))} yd`, words: 'to pin' }
+}
+
+/** Where the two pills sit: the middle of the line each one measures. */
+export function pillPoints(ball: XY, target: XY, pin: XY): { toTarget: XY; toPin: XY } {
+  const mid = (a: XY, b: XY): XY => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+  return { toTarget: mid(ball, target), toPin: mid(target, pin) }
 }
 
 function lonLat(meta: Meta, p: XY): [number, number] {
@@ -61,15 +69,12 @@ export function aimFeatures(meta: Meta, ball: XY, aim: Aim | null, finishes: Act
   return { type: 'FeatureCollection' as const, features: [...dots, line('rest', aim.target, pin), ...reach, line('aim', ball, aim.stop)] }
 }
 
-/** A small dot on the caddie's aim point with its label under it. */
+/** A small dot on the caddie's aim point. It carries no text: the caddie's club is in the top bar. */
 function caddieElement(): HTMLElement {
-  const el = document.createElement('div')
-  el.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none'
   const dot = document.createElement('div')
-  dot.style.cssText = `width:10px;height:10px;border-radius:50%;background:${token('--color-surface-2')};box-shadow:0 0 0 1.5px rgba(17,23,20,0.75)`
-  el.appendChild(dot)
-  el.appendChild(pill())
-  return el
+  dot.style.cssText = `width:10px;height:10px;border-radius:50%;background:${token('--color-surface-2')};box-shadow:0 0 0 1.5px rgba(17,23,20,0.75);pointer-events:none`
+  dot.setAttribute('aria-hidden', 'true')
+  return dot
 }
 
 function ringElement(): HTMLElement {
@@ -87,7 +92,18 @@ function pill(): HTMLDivElement {
   const el = document.createElement('div')
   el.className = 'map-pill'
   el.setAttribute('aria-hidden', 'true')
+  const words = document.createElement('span')
+  words.style.cssText = 'font-size:10px;font-weight:500;opacity:0.8;margin-left:4px'
+  el.append(document.createElement('span'), words)
   return el
+}
+
+function setPill(marker: Marker | null, at: [number, number], label: PillLabel): void {
+  if (!marker) return
+  marker.setLngLat(at)
+  const [yards, words] = marker.getElement().children
+  yards.textContent = label.yards
+  words.textContent = label.words
 }
 
 export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; spread?: boolean; zone?: boolean }) {
@@ -100,6 +116,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   const setTarget = useStore((s) => s.setTarget)
   const ringRef = useRef<Marker | null>(null)
   const targetPillRef = useRef<Marker | null>(null)
+  const pinPillRef = useRef<Marker | null>(null)
   const caddieRef = useRef<Marker | null>(null)
   const metaRef = useRef<Meta | null>(null)
   metaRef.current = bundle?.meta ?? null
@@ -199,10 +216,8 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
       return
     }
     const at = lonLat(bundle.meta, recAim.target)
-    caddieRef.current ??= new Marker({ element: caddieElement(), anchor: 'top', offset: [0, -5] }).setLngLat(at).addTo(map)
+    caddieRef.current ??= new Marker({ element: caddieElement(), anchor: 'center' }).setLngLat(at).addTo(map)
     caddieRef.current.setLngLat(at)
-    const label = caddieRef.current.getElement().querySelector('.map-pill')
-    if (label) label.textContent = caddieLabel(recAim)
   }, [map, bundle, ball, aim, recAim, zone])
 
   // Part 25: the finish dots can be hidden; the lines and the ring always show.
@@ -217,7 +232,7 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
   // The ring and the two distance pills.
   useEffect(() => {
     const clear = () => {
-      for (const ref of [ringRef, targetPillRef]) {
+      for (const ref of [ringRef, targetPillRef, pinPillRef]) {
         ref.current?.remove()
         ref.current = null
       }
@@ -240,25 +255,19 @@ export function AimTarget({ map, spread = true, zone = false }: { map: MLMap; sp
       ring.on('drag', move)
       ring.on('dragend', move)
       ringRef.current = ring
-      targetPillRef.current = new Marker({ element: pill(), anchor: 'bottom', offset: [0, -18] }).setLngLat(at).addTo(map)
+      targetPillRef.current = new Marker({ element: pill(), anchor: 'center' }).setLngLat(at).addTo(map)
+      pinPillRef.current = new Marker({ element: pill(), anchor: 'center' }).setLngLat(at).addTo(map)
     }
     ringRef.current.setLngLat(at)
-    // The club's pill sits where the ball stops, which is the ring unless the ring is out of reach.
-    targetPillRef.current?.setLngLat(lonLat(meta, aim.stop))
-    const t = targetPillRef.current?.getElement()
-    // Two lines in one pill: what the club does, and what that leaves to the pin. A second pill
-    // on the dashed line ran into this one whenever the target was near the pin (part 29).
-    if (t) {
-      t.style.whiteSpace = 'pre'
-      t.style.textAlign = 'center'
-      t.style.borderRadius = '14px'
-      t.textContent = `${targetLabel(aim)}\n${restLabel(aim)}`
-    }
+    // One pill on each line, at its middle: ball to ring, and ring to pin.
+    const mid = pillPoints(ball, aim.target, { x: meta.pin_xy[0], y: meta.pin_xy[1] })
+    setPill(targetPillRef.current, lonLat(meta, mid.toTarget), targetLabel(aim))
+    setPill(pinPillRef.current, lonLat(meta, mid.toPin), restLabel(aim))
   }, [map, bundle, ball, aim, setTarget])
 
   useEffect(
     () => () => {
-      for (const ref of [ringRef, targetPillRef, caddieRef]) {
+      for (const ref of [ringRef, targetPillRef, pinPillRef, caddieRef]) {
         ref.current?.remove()
         ref.current = null
       }
