@@ -406,12 +406,14 @@ def build_player(shots_path: Path, putting: PuttingLike, handicap: int) -> Playe
             driver_mu_hint,
             ", ".join(sampled),
         )
-        # p has no prior: use the mean of the measured clubs' rates.
-        mean_p = float(np.mean([cp.p for cp in sampled.values()]))
+        # Carry and roll come from the prior. Spread and p are the mean of the measured
+        # clubs': the golfer's own, borrowed, not the generic band.
+        measured = list(sampled.values())
+        mean_p = float(np.mean([cp.p for cp in measured]))
+        sigma_theta = float(np.mean([cp.sigma_theta_deg for cp in measured]))
+        sigma_d = float(np.mean([cp.sigma_d for cp in measured]))
         for club in unmeasured:
-            mu_c, sigma_theta, sigma_d, mu_r, sigma_r = params_from_stats(
-                prior_for(club, handicap, driver_mu_hint)
-            )
+            mu_c, _, _, mu_r, sigma_r = params_from_stats(prior_for(club, handicap, driver_mu_hint))
             sampled[club] = ClubParams(
                 mu_c=mu_c,
                 sigma_theta_deg=sigma_theta,

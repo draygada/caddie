@@ -625,8 +625,6 @@ def test_build_player_with_only_two_sampled_clubs(two_club_shots_csv, caplog):
     from caddie.dispersion import (
         CLUB_ORDER,
         PRIOR_CARRY_FRACTION_OF_DRIVER,
-        PRIOR_SIGMA_D,
-        PRIOR_SIGMA_THETA_DEG,
         ROUGH_DEFAULTS,
         build_player,
         implied_driver_carry,
@@ -647,8 +645,13 @@ def test_build_player_with_only_two_sampled_clubs(two_club_shots_csv, caplog):
         cp = player.clubs[club]
         assert not cp.sampled and cp.stats is None, club
         assert cp.mu_c == pytest.approx(PRIOR_CARRY_FRACTION_OF_DRIVER[club] * driver)
-        assert cp.sigma_theta_deg == pytest.approx(PRIOR_SIGMA_THETA_DEG)
-        assert cp.sigma_d == pytest.approx(PRIOR_SIGMA_D)
+        # Spread is borrowed from the clubs that were hit, not from the generic band.
+        assert cp.sigma_theta_deg == pytest.approx(
+            (player.clubs["sw"].sigma_theta_deg + player.clubs["9i"].sigma_theta_deg) / 2
+        )
+        assert cp.sigma_d == pytest.approx(
+            (player.clubs["sw"].sigma_d + player.clubs["9i"].sigma_d) / 2
+        )
         assert cp.p == pytest.approx(mean_p)
 
     # The clubs in between still come from interpolate_clubs, longest first.
