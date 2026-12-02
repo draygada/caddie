@@ -107,7 +107,11 @@ export function PlaySheet({ onMark, notice, children }: PlaySheetProps) {
   }
   const onDown = (e: PointerEvent<HTMLButtonElement>) => {
     dragFrom.current = e.clientY
-    e.currentTarget.setPointerCapture?.(e.pointerId)
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      /* no capture for this pointer: the drag still ends on the handle or is cancelled */
+    }
   }
   const onUp = (e: PointerEvent<HTMLButtonElement>) => {
     if (dragFrom.current === null) return

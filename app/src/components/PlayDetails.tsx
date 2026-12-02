@@ -142,13 +142,13 @@ function FromHere({ open }: { open: boolean }) {
           <div className="flex h-24 items-end gap-1" role="img" aria-label={`${SCORE_RUNS} simulated scores for this hole, par ${par}`}>
             {bins.map((b) => (
               <div key={b.label} className="flex flex-1 flex-col items-center justify-end gap-1">
-                <div className={`w-full rounded-t ${b.isPar ? 'bg-ink' : 'bg-line'}`} style={{ height: `${Math.max(2, Math.round((72 * b.count) / max))}px` }} />
+                <div className={`w-full rounded-t ${b.isPar ? 'bg-ink' : 'bg-ink-2 opacity-35'}`} style={{ height: `${Math.max(2, Math.round((72 * b.count) / max))}px` }} />
                 <div className={`num text-caption ${b.isPar ? 'font-semibold text-ink' : 'text-ink-2'}`}>{b.label}</div>
               </div>
             ))}
           </div>
           <p className="num mt-1 text-caption text-ink-2">
-            {SCORE_RUNS} simulated finishes from here. Par {par} is the dark bar.
+            {SCORE_RUNS} simulated finishes from here. Par {par} is the solid bar.
           </p>
         </div>
       )}
