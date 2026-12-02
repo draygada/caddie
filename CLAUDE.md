@@ -25,7 +25,7 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
 | State | `(cell, lie)`, lie in {tee, fairway, rough, bunker, green}. Water and OB are terrain rules, not states. |
 | Action | `(club, direction)`. Directions: relative to the bearing from the ball to the pin, plus or minus 90 degrees in 2 degree steps, 91 values; direction 0 aims at the pin from anywhere. Clubs: 13 incl. partial wedges. Driver only from a tee (part 17). |
 | Transition | Land at sampled carry and lateral; look up lie at landing; add roll scaled by lie. Trees (part 17) stop a ball 2.5 m short of them, no penalty, while it is below a 15 m canopy: early in the climb, at the end of the descent, and anywhere on the roll. |
-| Dispersion | Direction N(0, sigma_theta). Carry = mu_c (1 + sigma_d X), X ~ (1-p) N(0,1) + p N(-2,1). Roll N(mu_r, sigma_r). |
+| Dispersion | Direction N(mu_theta, sigma_theta), mu_theta a per club offset (part 28; 0 before it). Carry = mu_c (1 + sigma_d X), X ~ (1-p) N(0,1) + p N(-2,1). Roll N(mu_r, sigma_r). |
 | Data | 50 shots each SW, 9i, 7i, 5-hybrid; 100 driver; 20 rough 7i. Source: STMax launch monitor export. Canonical CSV columns `club, carry_m, total_m, lateral_m, lie, date`. |
 | Fit | Conjugate Bayesian update (Ch 4.2) for carry, direction, roll from a Broadie-Ko skill-band prior; the posterior sufficient statistics are stored in `player.json`. scipy MLE for p with mishit mean fixed at -2, p in [0.02, 0.25]. Unsampled clubs linear in carry. |
 | Lie | rough: carry x0.9, sigmas x1.3, roll x0.5. bunker: carry x0.8, sigmas x1.6, roll x0. tee = fairway. |
@@ -49,7 +49,7 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
 {
   "handicap": 15,
   "clubs": {
-    "driver": {"mu_c": 215.0, "sigma_theta_deg": 6.5, "sigma_d": 0.07, "p": 0.10, "mu_r": 18.0, "sigma_r": 8.0, "sampled": true,
+    "driver": {"mu_c": 215.0, "sigma_theta_deg": 6.5, "sigma_d": 0.07, "p": 0.10, "mu_r": 18.0, "sigma_r": 8.0, "sampled": true, "mu_theta_deg": 1.5,
                "stats": {"n": 100,
                          "carry": {"m": 215.0, "kappa": 105.0, "alpha": 53.0, "beta": 11500.0},
                          "theta": {"alpha": 53.0, "beta": 2150.0},
@@ -83,7 +83,7 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
 }
 ```
 
-`stats` is the conjugate posterior state per sampled club (Normal-Inverse-Gamma for carry and roll with unknown mean and variance; Inverse-Gamma for the direction variance with mean fixed at 0). The point estimates `mu_c`, `sigma_d`, `mu_r`, `sigma_r`, `sigma_theta_deg` are the posterior means derived from `stats` at write time, and the MVP reads only the point estimates. The stretch goal (on-course learning, part 15) updates `stats` one shot at a time in the app and recomputes the point estimates; nothing in M1 or M2 depends on `stats` beyond carrying it through. `p` and the lie multipliers are not learned.
+`stats` is the conjugate posterior state per sampled club (Normal-Inverse-Gamma for carry and roll with unknown mean and variance; Inverse-Gamma for the direction variance with mean fixed at 0). The point estimates `mu_c`, `sigma_d`, `mu_r`, `sigma_r`, `sigma_theta_deg` are the posterior means derived from `stats` at write time, and the MVP reads only the point estimates. The stretch goal (on-course learning, part 15) updates `stats` one shot at a time in the app and recomputes the point estimates; nothing in M1 or M2 depends on `stats` beyond carrying it through. `p` and the lie multipliers are not learned. `mu_theta_deg` (part 28) is the club's average direction offset in degrees, positive to the right; a file without it reads as 0, and it is not learned on the course.
 
 Binary files next to it, all `rows x cols`, row-major, little-endian:
 
@@ -116,6 +116,7 @@ Solver (branch `part/0x-...`): see `solver/CLAUDE.md`.
 | 19 | `docs/parts/19-real-data.md` | `scripts/stmax_to_shots.py`, committed data and bundles |
 | 20 | `docs/parts/20-robustness-benchmark.md` | `benchmark.py` robustness run |
 | 27 | `docs/parts/27-interim-player.md` | `dispersion.py` `build_player`; fit from whichever sampled clubs have shots, the rest from the prior |
+| 28 | `docs/parts/28-direction-offset.md` | `dispersion.py`, `mdp.py`, `online.py`, plus `shot.ts`, `learn.ts`; an average direction offset per club |
 
 App (branch `part/1x-...`): see `app/CLAUDE.md`.
 
@@ -135,7 +136,7 @@ App (branch `part/1x-...`): see `app/CLAUDE.md`.
 | 25 | `docs/parts/25-play-redesign.md` | `PlaySheet.tsx`, `BagScreen.tsx`, `HolePill.tsx`; Play as a map with one thin bar, shots recorded in one step |
 | 26 | `docs/parts/26-landing-zone.md` | `landingZone.ts`, `AimTarget.tsx`; a circle around the best places to aim |
 
-Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12. Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
+Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12. Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
 
 Repo: https://github.com/draygada/caddie (private). Python 3.12, Node 20. Handicap 15. Driver is always hit off a tee on the simulator; every other club off the mat.
 
