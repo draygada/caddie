@@ -3,7 +3,7 @@
  * the shots hit so far with an undo, and the two ways out. Nothing here is saved.
  */
 import type { Lie } from '../lib/types'
-import { simDone, simScore, type SimShot, useStore } from '../store'
+import { simDone, simScore, type SimRelief, type SimShot, useStore } from '../store'
 import { chipText } from './AimPanel'
 import { toYards } from './CaddiePanel'
 import { FromHere, PLAIN, WhyThisShot } from './PlayDetails'
@@ -27,12 +27,25 @@ export function simShotLine(shot: SimShot, index: number): string {
   return `${index + 1}. ${chipText(shot.club)}, ${yd} yd, ${WHERE[shot.endLie]}${shot.penalty ? ', penalty' : ''}`
 }
 
-/** What the notice above the bar says when the last shot cost a penalty stroke, or null. */
-export function penaltyNotice(shot: SimShot | undefined): { title: string; message: string } | null {
+export interface PenaltyNotice {
+  title: string
+  message: string
+  /** Which buttons go under it: the two choices, the way back from a drop, or none. */
+  relief: SimRelief
+}
+
+/** What the notice above the bar says after a penalty stroke, or null. Out of bounds only while its choice is open. */
+export function penaltyNotice(shot: SimShot | undefined, relief: SimRelief): PenaltyNotice | null {
   if (!shot?.penalty) return null
-  return shot.endLie === 6
-    ? { title: 'In the water', message: 'One penalty stroke added. Your next shot is from the drop.' }
-    : { title: 'Out of bounds', message: 'One penalty stroke added. Play again from the same spot.' }
+  if (shot.endLie === 6) return { title: 'In the water', message: 'One penalty stroke added. Your next shot is from the drop.', relief: null }
+  if (relief === 'choose') return { title: 'Out of bounds', message: 'One penalty stroke added. Re-tee or take a drop.', relief }
+  if (relief === 'drop') return { title: 'Take a drop', message: 'Tap the course where you are dropping.', relief }
+  return null
+}
+
+/** The button that plays the shot again from the same spot: a re-tee when that spot was a tee. */
+export function replayLabel(shot: SimShot): string {
+  return shot.lie === 1 ? 'Re-tee' : 'Replay shot'
 }
 
 /** "20 ft from the pin, 1.9 putts expected": what the green adds to the score. */
@@ -48,6 +61,7 @@ export function SimDetails({ open, onHome, onNext }: { open: boolean; onHome: ()
   const done = useStore((s) => simDone(s))
   const simUndo = useStore((s) => s.simUndo)
   const simReset = useStore((s) => s.simReset)
+  const simOut = useStore((s) => s.simOut)
   const last = shots[shots.length - 1]
   return (
     <>
@@ -90,6 +104,11 @@ export function SimDetails({ open, onHome, onNext }: { open: boolean; onHome: ()
           <button type="button" className={`${PLAIN} text-caption font-medium`} onClick={simUndo}>
             Undo last shot
           </button>
+          {last && !last.penalty && !done && (
+            <button type="button" className={`${PLAIN} text-caption font-medium`} onClick={simOut} data-testid="sim-out">
+              Last shot was out of bounds
+            </button>
+          )}
         </section>
       )}
       {done && onNext && (
