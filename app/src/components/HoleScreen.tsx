@@ -20,7 +20,7 @@ import { HolePill } from './HolePill'
 import { SETUP_HOLES, teeLabel } from './Home'
 import { PlayDetails } from './PlayDetails'
 import { GpsRow, PlaySheet } from './PlaySheet'
-import { penaltyNotice, SimDetails } from './SimDetails'
+import { penaltyNotice, replayLabel, SimDetails } from './SimDetails'
 import { ErrorMessage } from './ui/error-message'
 
 export type HoleMode = Exclude<Screen, 'home'>
@@ -73,6 +73,8 @@ export function prevHole(hole: HoleId): HoleId | null {
 }
 
 const PLAIN_BUTTON = 'flex h-12 flex-1 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-body text-ink'
+/** The answers under the out of bounds notice (part 29): 44 px tall, side by side. */
+const RELIEF_BUTTON = 'flex h-11 flex-1 items-center justify-center rounded-lg border border-line bg-surface px-3 text-body font-medium text-ink active:opacity-80'
 
 export interface HoleScreenProps {
   screen: HoleMode
@@ -98,7 +100,9 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
   const putts = useStore((s) => s.sim.putts)
   const simHit = useStore((s) => s.simHit)
   const lastShot = useStore((s) => s.sim.shots[s.sim.shots.length - 1])
-  const penalty = penaltyNotice(lastShot)
+  const relief = useStore((s) => s.sim.relief)
+  const simRelief = useStore((s) => s.simRelief)
+  const penalty = penaltyNotice(lastShot, relief)
   const simReset = useStore((s) => s.simReset)
   // There is no GPS to place the ball: it starts on the selected tee.
   useEffect(() => {
@@ -180,7 +184,25 @@ export function HoleScreen({ screen, error }: HoleScreenProps) {
                   Hole {hole} is not ready yet.
                 </p>
               )}
-              {penalty && <ErrorMessage title={penalty.title} message={penalty.message} />}
+              {penalty && (
+                <ErrorMessage title={penalty.title} message={penalty.message}>
+                  {penalty.relief === 'choose' && lastShot && (
+                    <>
+                      <button type="button" className={RELIEF_BUTTON} onClick={() => simRelief('replay')} data-testid="relief-replay">
+                        {replayLabel(lastShot)}
+                      </button>
+                      <button type="button" className={RELIEF_BUTTON} onClick={() => simRelief('drop')} data-testid="relief-drop">
+                        Drop
+                      </button>
+                    </>
+                  )}
+                  {penalty.relief === 'drop' && (
+                    <button type="button" className={RELIEF_BUTTON} onClick={() => simRelief('back')} data-testid="relief-back">
+                      Back
+                    </button>
+                  )}
+                </ErrorMessage>
+              )}
             </>
           }
         >
