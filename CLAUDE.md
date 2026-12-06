@@ -120,6 +120,7 @@ Solver (branch `part/0x-...`): see `solver/CLAUDE.md`.
 | 27 | `docs/parts/27-interim-player.md` | `dispersion.py` `build_player`; fit from whichever sampled clubs have shots, the rest from the prior |
 | 28 | `docs/parts/28-direction-offset.md` | `dispersion.py`, `mdp.py`, `online.py`, plus `shot.ts`, `learn.ts`; an average direction offset per club |
 | 31 | `docs/parts/31-front-three.md` | `cli.py` hole list, hole files and bundles for 1, 2, 3, plus the app hole list |
+| 34 | `docs/parts/34-out-of-bounds.md` | `geometry.py`, `scripts/extract_osm.py`; out of bounds cells from the mapped course boundary and public roads, all eighteen bundles re-solved |
 
 App (branch `part/1x-...`): see `app/CLAUDE.md`.
 
