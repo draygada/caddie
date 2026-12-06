@@ -19,7 +19,7 @@ import numpy as np
 from pyproj import Transformer
 from scipy.ndimage import label
 from shapely import contains_xy, union_all
-from shapely.geometry import LineString, Point, Polygon, shape
+from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.geometry.base import BaseGeometry
 
 _WGS84 = "EPSG:4326"
@@ -253,6 +253,78 @@ def seal_tree_pockets(lie: np.ndarray) -> np.ndarray:
     if green.size:
         out[np.isin(out, playable_codes) & ~np.isin(regions, green)] = trees
     return out
+
+
+# --- part 34: out of bounds from the map ----------------------------------------------
+
+PUBLIC_ROAD_VALUES: tuple[str, ...] = (
+    "primary",
+    "primary_link",
+    "secondary",
+    "tertiary",
+    "residential",
+    "unclassified",
+)
+LANE_WIDTH_M = 3.66  # 12 ft, the standard United States lane width
+DEFAULT_LANES = 2  # the OpenStreetMap default for these road classes when `lanes` is missing
+
+
+def extract_course_boundary(osm: dict) -> list[Polygon]:
+    """The rings of every `leisure=golf_course` feature, in lon/lat; [] when there is none."""
+    rings: list[Polygon] = []
+    for f in osm["features"]:
+        if f["properties"].get("leisure") == "golf_course" and f["geometry"] is not None:
+            rings.extend(_polygons_of(shape(f["geometry"])))
+    return rings
+
+
+def extract_public_roads(osm: dict) -> list[tuple[LineString, float]]:
+    """Every public road as (centre line in lon/lat, half width in meters).
+
+    The width is the way's `lanes` tag times `LANE_WIDTH_M`; a way without a usable
+    tag counts as `DEFAULT_LANES`.
+    """
+    out: list[tuple[LineString, float]] = []
+    for f in osm["features"]:
+        props = f["properties"]
+        if props.get("highway") not in PUBLIC_ROAD_VALUES or f["geometry"] is None:
+            continue
+        geom = shape(f["geometry"])
+        if not isinstance(geom, LineString):
+            continue
+        try:
+            lanes = int(props["lanes"])
+        except (KeyError, TypeError, ValueError):
+            lanes = DEFAULT_LANES
+        if lanes < 1:
+            lanes = DEFAULT_LANES
+        out.append((geom, lanes * LANE_WIDTH_M / 2.0))
+    return out
+
+
+def out_of_bounds_shape(
+    boundary_xy: list[Polygon],
+    roads_xy: list[tuple[LineString, float]],
+    protected_xy: list[Polygon],
+    bounds: tuple[float, float, float, float],
+) -> BaseGeometry | None:
+    """Ground that is out of bounds inside the box `bounds`, in grid meters.
+
+    It is the box minus the course boundary, plus a strip of each road's half width
+    either side of its centre line, minus the protected polygons (mapped golf ground
+    is never out of bounds). None when there is no boundary and no road.
+    """
+    if not boundary_xy and not roads_xy:
+        return None
+    grid = box(*bounds)
+    parts: list[BaseGeometry] = [line.buffer(half) for line, half in roads_xy]
+    if boundary_xy:
+        inside = union_all([p if p.is_valid else p.buffer(0) for p in boundary_xy])
+        parts.append(grid.difference(inside))
+    ob = union_all(parts).intersection(grid)
+    if protected_xy:
+        ob = ob.difference(union_all(protected_xy))
+    return ob
 
 
 # --- slice 4: rasterize --------------------------------------------------------------
@@ -552,17 +624,38 @@ def build_hole(
         if corridor_tee.geom_type == "Polygon"
         else []
     )
+    protected = [p for ps in polys_xy_shapely.values() for p in ps]
     if corridor_tee.geom_type != "Polygon":  # disjoint pieces: fall back to the default rule
         log.warning(
             "hole %d: corridor is not a single polygon, using the buffered union", hole_number
         )
-        corridor = None
-    # Part 17: trees are rasterised but not exported as polygons (hundreds of discs).
-    tree_polys = tree_shapes_xy(
-        extract_trees(osm), to_xy, bounds=(0.0, 0.0, cols * cell_m, rows * cell_m)
+        corridor = union_all(protected).buffer(margin_m)
+    # Part 34: ground outside the course boundary or on a public road is out of bounds,
+    # unless a mapped or traced polygon covers it. Rasterised but not exported as polygons.
+    grid_bounds = (0.0, 0.0, cols * cell_m, rows * cell_m)
+
+    def poly_xy(p: Polygon) -> Polygon:
+        return Polygon(
+            [to_xy(x, y) for x, y in p.exterior.coords],
+            [[to_xy(x, y) for x, y in ring.coords] for ring in p.interiors],
+        )
+
+    ob_shape = out_of_bounds_shape(
+        [poly_xy(p) for p in extract_course_boundary(osm)],
+        [
+            (LineString([to_xy(x, y) for x, y in line.coords]), half)
+            for line, half in extract_public_roads(osm)
+        ],
+        protected,
+        grid_bounds,
     )
+    ob_polys = list(polys_xy_shapely["ob"])
+    if ob_shape is not None:
+        ob_polys.extend(_polygons_of(ob_shape.intersection(corridor).buffer(0)))
+    # Part 17: trees are rasterised but not exported as polygons (hundreds of discs).
+    tree_polys = tree_shapes_xy(extract_trees(osm), to_xy, bounds=grid_bounds)
     lie = rasterize(
-        {**polys_xy_shapely, "trees": tree_polys},
+        {**polys_xy_shapely, "ob": ob_polys, "trees": tree_polys},
         rows,
         cols,
         cell_m,

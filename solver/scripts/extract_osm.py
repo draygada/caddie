@@ -201,9 +201,7 @@ def merge_bounds(existing: dict, fetched: dict) -> dict:
 
     def is_bounds(f: dict) -> bool:
         props = f["properties"]
-        return (
-            props.get("leisure") == "golf_course" or props.get("highway") in PUBLIC_ROAD_VALUES
-        )
+        return props.get("leisure") == "golf_course" or props.get("highway") in PUBLIC_ROAD_VALUES
 
     kept = [f for f in existing["features"] if not is_bounds(f)]
     seen: set[tuple[str, int]] = set()
