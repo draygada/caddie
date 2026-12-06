@@ -103,6 +103,12 @@ export interface State {
   simUndo: () => void
   /** Part 29: back to the selected tee with no shots. */
   simReset: () => void
+  /** Part 29: answer the out of bounds notice. `back` leaves a waiting drop for the two buttons. */
+  simRelief: (choice: 'replay' | 'drop' | 'back') => void
+  /** Part 29: place the ball for a drop. Only while one is waiting, and only on tee, fairway, rough or bunker. */
+  simDrop: (p: XY) => void
+  /** Part 29: call the last shot out of bounds, for ground the grid does not know is out. */
+  simOut: () => void
   setLearn: (on: boolean) => void
   /** Part 34: put a profile in force (null: the shipped player) and mark the flow done. */
   setProfile: (p: Profile | null) => void
@@ -132,7 +138,7 @@ export const initialState = {
   learn: false,
   scoreFix: {} as Record<string, number>,
   // Part 29: the shots hit in Simulate on this hole. Never saved and never learned from.
-  sim: { shots: [], putts: null } as SimRound,
+  sim: { shots: [], putts: null, relief: null } as SimRound,
 }
 
 /** Part 29: one simulated shot. `to` is where it came to rest (in the hazard, for a penalty). */
@@ -145,11 +151,14 @@ export interface SimShot {
   penalty: boolean
 }
 /** `putts`, the expected putts for the distance left, is set when a shot finishes on the green, which ends the hole. */
+export type SimRelief = null | 'choose' | 'drop'
 export interface SimRound {
   shots: SimShot[]
   putts: number | null
+  /** After out of bounds: `choose` while the two buttons are up, `drop` while a tap is awaited. */
+  relief: SimRelief
 }
-const NO_SIM: SimRound = { shots: [], putts: null }
+const NO_SIM: SimRound = { shots: [], putts: null, relief: null }
 
 /** Strokes on the simulated hole: shots, one more for each penalty, and the expected putts. */
 export function simScore(s: Pick<State, 'sim'>): number {
@@ -380,7 +389,7 @@ export const useStore = create<State>()(
   simHit: (seed = Date.now()) => {
     const s = get()
     const { bundle, player, ball } = s
-    if (!bundle || !player || !ball || s.sim.putts !== null) return
+    if (!bundle || !player || !ball || s.sim.putts !== null || s.sim.relief === 'drop') return
     const aim = currentAim(s)
     if (!aim) return
     const lie = s.lieOverride ?? lieAt(bundle, ball)
@@ -390,22 +399,42 @@ export const useStore = create<State>()(
     const [px, py] = bundle.meta.pin_xy
     const putts = shot.lie === 5 ? expectedPutts(player, Math.hypot(px - shot.x, py - shot.y)) : null
     const hit: SimShot = { from: { x: ball.x, y: ball.y }, to: { x: shot.x, y: shot.y }, club: aim.club, lie, endLie: shot.lie, penalty: shot.reward < -1 }
-    // The next shot is from where the ball plays from: the drop after water, and the same spot
-    // again after out of bounds (stroke and distance). The club and the target go back to the caddie.
+    // The next shot is from where the ball plays from: the drop after water. After out of bounds
+    // the ball goes back where it was hit from and the player chooses: replay, or drop on a spot
+    // they tap. The club and the target go back to the caddie.
     const out = hit.penalty && hit.endLie !== 6
     const next = out ? hit.from : { x: shot.next.x, y: shot.next.y }
-    set({ sim: { shots: [...s.sim.shots, hit], putts }, ball: next, target: null, aimClub: null })
+    set({ sim: { shots: [...s.sim.shots, hit], putts, relief: out ? 'choose' : null }, ball: next, target: null, aimClub: null })
   },
   simUndo: () => {
     const { sim } = get()
     const last = sim.shots[sim.shots.length - 1]
     if (!last) return
-    set({ sim: { shots: sim.shots.slice(0, -1), putts: null }, ball: { x: last.from.x, y: last.from.y }, target: null, aimClub: null })
+    set({ sim: { shots: sim.shots.slice(0, -1), putts: null, relief: null }, ball: { x: last.from.x, y: last.from.y }, target: null, aimClub: null })
   },
   simReset: () => {
     const { bundle, tee } = get()
     const xy = bundle ? (bundle.meta.tees[tee] ?? bundle.meta.tee_xy) : null
     set({ sim: NO_SIM, target: null, aimClub: null, ...(xy ? { ball: { x: xy[0], y: xy[1] } } : {}) })
+  },
+  simRelief: (choice) => {
+    const { sim } = get()
+    if (sim.relief === null) return
+    set({ sim: { ...sim, relief: choice === 'replay' ? null : choice === 'drop' ? 'drop' : 'choose' } })
+  },
+  simDrop: (p) => {
+    const { sim, bundle } = get()
+    if (sim.relief !== 'drop' || !bundle) return
+    const at = locate(bundle, p)
+    if (at.outside || at.lie < 1 || at.lie > 4) return
+    set({ sim: { ...sim, relief: null }, ball: { x: p.x, y: p.y }, target: null, aimClub: null })
+  },
+  simOut: () => {
+    const { sim } = get()
+    const last = sim.shots[sim.shots.length - 1]
+    if (!last || last.penalty || sim.putts !== null) return
+    const shots = [...sim.shots.slice(0, -1), { ...last, endLie: 7 as Lie, penalty: true }]
+    set({ sim: { shots, putts: null, relief: 'choose' }, ball: { x: last.from.x, y: last.from.y }, target: null, aimClub: null })
   },
   startOver: (now = Date.now()) => {
     const { logs, scoreFix } = get()

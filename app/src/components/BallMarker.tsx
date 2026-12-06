@@ -39,8 +39,10 @@ export function BallMarker({ map }: { map: MLMap }) {
       const p = lonLatToGrid(bundle.meta, e.lngLat.lng, e.lngLat.lat)
       if (!insideGrid(bundle.meta, p)) return
       // Part 22: a tap aims. It only places the ball when there is none yet (Play before a fix).
-      const { ball: at, setTarget } = useStore.getState()
-      if (at) setTarget(p)
+      const { ball: at, setTarget, screen, sim, simDrop } = useStore.getState()
+      // Part 29: while a drop is waiting in Simulate, the tap is where the ball is dropped.
+      if (screen === 'simulate' && sim.relief === 'drop') simDrop(p)
+      else if (at) setTarget(p)
       else setBall(p)
     }
     map.on('click', onClick)
