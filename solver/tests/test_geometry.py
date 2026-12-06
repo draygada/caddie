@@ -632,3 +632,239 @@ def test_every_named_tee_sits_on_a_tee_cell(number, tmp_path):
     h = _hole(number, tmp_path)
     for name, (x, y) in h.tees.items():
         assert h.lie[int(y // h.cell_m), int(x // h.cell_m)] == LIE_CODE["tee"], name
+
+
+# part 34 slice 1: course boundary and public roads in the map file ---------------
+
+BOUNDS_OSM = {
+    "elements": [
+        {"type": "node", "id": 1, "lat": 37.42, "lon": -122.19},
+        {"type": "node", "id": 2, "lat": 37.42, "lon": -122.18},
+        {"type": "node", "id": 3, "lat": 37.43, "lon": -122.18},
+        {"type": "node", "id": 4, "lat": 37.43, "lon": -122.19},
+        {"type": "way", "id": 20, "nodes": [1, 2, 3, 4, 1]},
+        {
+            "type": "relation",
+            "id": 3570691,
+            "members": [{"type": "way", "ref": 20, "role": "outer"}],
+            "tags": {"type": "multipolygon", "leisure": "golf_course"},
+        },
+        {"type": "way", "id": 21, "nodes": [1, 3], "tags": {"highway": "primary", "lanes": "4"}},
+        {"type": "way", "id": 22, "nodes": [2, 4], "tags": {"highway": "service"}},
+    ]
+}
+
+
+def test_bounds_query_asks_for_the_course_relation_and_public_roads():
+    mod = _extract_osm()
+    assert "rel(3570691)" in mod.BOUNDS_QUERY
+    for value in (
+        "primary",
+        "primary_link",
+        "secondary",
+        "tertiary",
+        "residential",
+        "unclassified",
+    ):
+        assert value in mod.PUBLIC_ROAD_VALUES
+        assert value in mod.BOUNDS_QUERY
+    assert "service" not in mod.BOUNDS_QUERY
+
+
+def test_merge_bounds_appends_once_and_keeps_existing_features():
+    mod = _extract_osm()
+    existing = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": None,
+                "properties": {"golf": "green", "osm_type": "way", "osm_id": 99},
+            },
+            {
+                "type": "Feature",
+                "geometry": None,
+                "properties": {"highway": "service", "osm_type": "way", "osm_id": 98},
+            },
+        ],
+    }
+    fetched = mod.osm_to_geojson(BOUNDS_OSM)
+    merged = mod.merge_bounds(existing, fetched)
+    ids = [f["properties"]["osm_id"] for f in merged["features"]]
+    assert ids == [99, 98, 3570691, 21]  # the fetched service road is dropped
+    assert merged["features"][2]["geometry"]["type"] == "Polygon"
+    assert mod.merge_bounds(merged, fetched)["features"] == merged["features"]
+
+
+def test_committed_osm_has_the_course_boundary_and_public_roads(osm):
+    boundary = _features(osm, "leisure", "golf_course")
+    assert len(boundary) == 1
+    assert boundary[0]["properties"]["osm_id"] == 3570691
+    assert boundary[0]["geometry"]["type"] == "MultiPolygon"
+    assert len(boundary[0]["geometry"]["coordinates"]) == 3
+    names = {f["properties"].get("name") for f in _features(osm, "highway", "primary")}
+    assert "Junipero Serra Boulevard" in names
+    assert len(_features(osm, "golf", "hole")) == 18  # the golf features are untouched
+    assert len(_features(osm, "golf", "green")) == 29
+    assert len(_features(osm, "natural", "tree")) > 1000
+
+
+# part 34 slice 2: out of bounds cells from the boundary and the roads --------------
+
+
+def test_extract_course_boundary_and_public_roads():
+    from caddie.geometry import LANE_WIDTH_M, extract_course_boundary, extract_public_roads
+
+    gj = _extract_osm().osm_to_geojson(BOUNDS_OSM)
+    rings = extract_course_boundary(gj)
+    assert len(rings) == 1 and rings[0].geom_type == "Polygon"
+    roads = extract_public_roads(gj)
+    assert len(roads) == 1  # the service road is not a public road
+    line, half = roads[0]
+    assert line.geom_type == "LineString"
+    assert half == pytest.approx(4 * LANE_WIDTH_M / 2)
+    assert LANE_WIDTH_M == 3.66
+    assert extract_course_boundary({"features": []}) == []
+
+
+def test_public_road_without_a_lanes_tag_counts_as_two_lanes():
+    from caddie.geometry import DEFAULT_LANES, LANE_WIDTH_M, extract_public_roads
+
+    feature = {
+        "type": "Feature",
+        "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
+        "properties": {"highway": "residential"},
+    }
+    bad = {**feature, "properties": {"highway": "tertiary", "lanes": "many"}}
+    roads = extract_public_roads({"features": [feature, bad]})
+    assert DEFAULT_LANES == 2
+    assert [half for _, half in roads] == [LANE_WIDTH_M, LANE_WIDTH_M]
+
+
+def _ob_grid(boundary, roads, extra=None):
+    """A 20 x 20 grid of 5 m cells: a fairway up the middle and the out of bounds shape."""
+    from shapely.geometry import box
+
+    from caddie.geometry import out_of_bounds_shape, rasterize
+
+    polys = {"fairway": [box(40, 0, 60, 100)], **(extra or {})}
+    protected = [p for kind, ps in polys.items() if kind != "trees" for p in ps]
+    ob = out_of_bounds_shape(boundary, roads, protected, (0.0, 0.0, 100.0, 100.0))
+    corridor = box(0, 0, 100, 100)
+    with_ob = dict(polys) if ob is None else {**polys, "ob": [ob]}
+    return rasterize(with_ob, 20, 20, 5.0, corridor=corridor), rasterize(
+        polys, 20, 20, 5.0, corridor=corridor
+    )
+
+
+def test_cells_outside_the_boundary_are_out_of_bounds():
+    from shapely.geometry import box
+
+    from caddie.geometry import LIE_CODE
+
+    lie, before = _ob_grid([box(20, 0, 100, 100)], [])
+    assert np.all(lie[:, :4] == LIE_CODE["ob"])  # centres at x < 20
+    assert np.all(lie[:, 4:] == before[:, 4:])
+    assert lie[10, 4] == LIE_CODE["rough"] and lie[10, 9] == LIE_CODE["fairway"]
+
+
+def test_cells_on_a_road_inside_the_boundary_are_out_of_bounds():
+    from shapely.geometry import box
+
+    from caddie.geometry import LANE_WIDTH_M, LIE_CODE
+
+    road = (LineString([(80, -10), (80, 110)]), LANE_WIDTH_M)  # two lanes, on a cell edge
+    lie, before = _ob_grid([box(0, 0, 100, 100)], [road])
+    assert np.all(lie[:, 15] == LIE_CODE["ob"])  # centre 77.5, 2.5 m from the centre line
+    assert np.all(lie[:, 16] == LIE_CODE["ob"])  # centre 82.5
+    assert np.all(lie[:, 14] == LIE_CODE["rough"])  # centre 72.5, 7.5 m away
+    assert np.all(lie[:, 17] == LIE_CODE["rough"])
+    assert np.array_equal(lie[:, :14], before[:, :14])
+
+
+def test_mapped_golf_ground_is_never_out_of_bounds():
+    from shapely.geometry import box
+
+    from caddie.geometry import LANE_WIDTH_M, LIE_CODE
+
+    # the fairway (x 40 to 60) sticks out of a boundary that ends at x = 50, and a road crosses it
+    road = (LineString([(-10, 50), (110, 50)]), LANE_WIDTH_M)
+    lie, _ = _ob_grid([box(50, 0, 100, 100)], [road])
+    assert np.all(lie[:, 8:12] == LIE_CODE["fairway"])
+    assert np.all(lie[:, :8] == LIE_CODE["ob"])
+    assert lie[10, 15] == LIE_CODE["ob"] and lie[12, 15] == LIE_CODE["rough"]
+
+
+def test_trees_outside_the_boundary_are_out_of_bounds():
+    from shapely.geometry import Point as P
+    from shapely.geometry import box
+
+    from caddie.geometry import LIE_CODE
+
+    trees = {"trees": [P(10, 10).buffer(4.0), P(80, 80).buffer(4.0)]}
+    lie, before = _ob_grid([box(20, 0, 100, 100)], [], extra=trees)
+    assert before[1, 1] == LIE_CODE["trees"] and lie[1, 1] == LIE_CODE["ob"]
+    assert lie[15, 15] == LIE_CODE["trees"]
+
+
+def test_no_boundary_and_no_roads_changes_nothing():
+    from caddie.geometry import out_of_bounds_shape
+
+    assert out_of_bounds_shape([], [], [], (0.0, 0.0, 100.0, 100.0)) is None
+    lie, before = _ob_grid([], [])
+    assert np.array_equal(lie, before)
+
+
+@pytest.fixture(scope="module")
+def osm_without_bounds(tmp_path_factory, osm) -> Path:
+    """The committed map file with the part 34 features taken out again."""
+    from caddie.geometry import PUBLIC_ROAD_VALUES
+
+    def is_bounds(f: dict) -> bool:
+        p = f["properties"]
+        return p.get("leisure") == "golf_course" or p.get("highway") in PUBLIC_ROAD_VALUES
+
+    path = tmp_path_factory.mktemp("osm") / "no_bounds.geojson"
+    kept = [f for f in osm["features"] if not is_bounds(f)]
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": kept}))
+    return path
+
+
+@pytest.mark.parametrize("number", list(range(1, 19)))
+def test_built_holes_turn_only_rough_and_trees_out_of_bounds(number, tmp_path, osm_without_bounds):
+    from caddie.geometry import LIE_CODE, build_hole
+
+    hole = _hole(number, tmp_path)
+    before = build_hole(
+        number,
+        osm_without_bounds,
+        DATA / "raw" / f"traced_{number}.geojson",
+        holes_dir=tmp_path / "holes0",
+        out_dir=tmp_path / "out0",
+    )
+    assert not np.any(before.lie == LIE_CODE["ob"])
+    assert hole.lie.shape == before.lie.shape
+    assert np.array_equal(hole.lie == LIE_CODE["out"], before.lie == LIE_CODE["out"])
+    ob = hole.lie == LIE_CODE["ob"]
+    assert np.all(np.isin(before.lie[ob], [LIE_CODE["rough"], LIE_CODE["trees"]]))
+    for kind in ("tee", "bunker", "green"):
+        assert np.array_equal(hole.lie == LIE_CODE[kind], before.lie == LIE_CODE[kind]), kind
+    assert hole.polygons_xy.keys() == before.polygons_xy.keys()  # nothing new is drawn
+    assert hole.tees == before.tees and hole.pin_xy == before.pin_xy
+
+
+def test_hole_1_has_out_of_bounds_where_it_crosses_junipero_serra(tmp_path):
+    from caddie.geometry import LIE_CODE
+
+    hole = _hole(1, tmp_path)
+    ob_rows = np.unique(np.nonzero(hole.lie == LIE_CODE["ob"])[0])
+    tee_row = int(hole.tee_xy[1] // hole.cell_m)
+    pin_row = int(hole.pin_xy[1] // hole.cell_m)
+    assert np.any((ob_rows > tee_row) & (ob_rows < pin_row))
+
+
+def test_the_course_has_out_of_bounds_cells(tmp_path):
+    from caddie.geometry import LIE_CODE
+
+    total = sum(int(np.sum(_hole(n, tmp_path).lie == LIE_CODE["ob"])) for n in (1, 2, 12, 18))
+    assert total > 0
