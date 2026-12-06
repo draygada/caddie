@@ -2,9 +2,13 @@
 
 Usage: uv run python scripts/extract_osm.py [--out data/raw/osm_stanford.geojson]
        uv run python scripts/extract_osm.py --trees [--from-json overpass.json]
+       uv run python scripts/extract_osm.py --bounds [--from-json overpass.json]
 
 `--trees` (part 17) fetches only the tree features and appends them to the existing
 file, leaving the golf features exactly as committed so solved holes do not shift.
+
+`--bounds` (part 34) does the same for the course boundary (relation 3570691) and the
+public roads around it, which the solver turns into out of bounds cells.
 
 The result is committed; this script exists to refresh it. The OSM JSON is
 converted to GeoJSON by the small converter below instead of osmtogeojson
@@ -39,6 +43,23 @@ TREE_QUERY = f"""
 out body; >; out skel qt;
 """
 TREE_VALUES = {"tree", "wood", "tree_row"}
+
+# Part 34: the course boundary and the public roads in the same box. Service roads,
+# tracks and paths are left out: inside the course they are cart paths, played as they lie.
+PUBLIC_ROAD_VALUES = (
+    "primary",
+    "primary_link",
+    "secondary",
+    "tertiary",
+    "residential",
+    "unclassified",
+)
+BOUNDS_QUERY = f"""
+[out:json][timeout:60];
+( rel(3570691);
+  way["highway"~"^({"|".join(PUBLIC_ROAD_VALUES)})$"]({TREE_BBOX}); );
+out body; >; out skel qt;
+"""
 
 log = logging.getLogger("extract_osm")
 
@@ -171,12 +192,39 @@ def merge_trees(existing: dict, trees: dict) -> dict:
     return {"type": "FeatureCollection", "features": kept + added}
 
 
+def merge_bounds(existing: dict, fetched: dict) -> dict:
+    """Append the course boundary and public roads of ``fetched`` to ``existing``.
+
+    Older boundary and public road features are replaced; everything else in
+    ``existing`` is kept as is and in order, and anything else in ``fetched`` is dropped.
+    """
+
+    def is_bounds(f: dict) -> bool:
+        props = f["properties"]
+        return (
+            props.get("leisure") == "golf_course" or props.get("highway") in PUBLIC_ROAD_VALUES
+        )
+
+    kept = [f for f in existing["features"] if not is_bounds(f)]
+    seen: set[tuple[str, int]] = set()
+    added = []
+    for f in fetched["features"]:
+        key = (f["properties"]["osm_type"], f["properties"]["osm_id"])
+        if is_bounds(f) and key not in seen:
+            seen.add(key)
+            added.append(f)
+    return {"type": "FeatureCollection", "features": kept + added}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("data/raw/osm_stanford.geojson"))
     parser.add_argument("--trees", action="store_true", help="append tree features only")
     parser.add_argument(
         "--from-json", type=Path, help="saved Overpass JSON to use instead of fetching"
+    )
+    parser.add_argument(
+        "--bounds", action="store_true", help="append the course boundary and public roads only"
     )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -186,6 +234,13 @@ def main(argv: list[str] | None = None) -> int:
         args.out.write_text(json.dumps(merged))
         n = sum(f["properties"].get("natural") in TREE_VALUES for f in merged["features"])
         log.info("wrote %d features (%d tree features) to %s", len(merged["features"]), n, args.out)
+        return 0
+    if args.bounds:
+        raw = json.loads(args.from_json.read_text()) if args.from_json else fetch(BOUNDS_QUERY)
+        merged = merge_bounds(json.loads(args.out.read_text()), osm_to_geojson(raw))
+        args.out.write_text(json.dumps(merged))
+        n = len(merged["features"])
+        log.info("wrote %d features to %s", n, args.out)
         return 0
     log.info("querying Overpass")
     osm = fetch()

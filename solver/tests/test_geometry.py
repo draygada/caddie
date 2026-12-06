@@ -632,3 +632,78 @@ def test_every_named_tee_sits_on_a_tee_cell(number, tmp_path):
     h = _hole(number, tmp_path)
     for name, (x, y) in h.tees.items():
         assert h.lie[int(y // h.cell_m), int(x // h.cell_m)] == LIE_CODE["tee"], name
+
+
+# part 34 slice 1: course boundary and public roads in the map file ---------------
+
+BOUNDS_OSM = {
+    "elements": [
+        {"type": "node", "id": 1, "lat": 37.42, "lon": -122.19},
+        {"type": "node", "id": 2, "lat": 37.42, "lon": -122.18},
+        {"type": "node", "id": 3, "lat": 37.43, "lon": -122.18},
+        {"type": "node", "id": 4, "lat": 37.43, "lon": -122.19},
+        {"type": "way", "id": 20, "nodes": [1, 2, 3, 4, 1]},
+        {
+            "type": "relation",
+            "id": 3570691,
+            "members": [{"type": "way", "ref": 20, "role": "outer"}],
+            "tags": {"type": "multipolygon", "leisure": "golf_course"},
+        },
+        {"type": "way", "id": 21, "nodes": [1, 3], "tags": {"highway": "primary", "lanes": "4"}},
+        {"type": "way", "id": 22, "nodes": [2, 4], "tags": {"highway": "service"}},
+    ]
+}
+
+
+def test_bounds_query_asks_for_the_course_relation_and_public_roads():
+    mod = _extract_osm()
+    assert "rel(3570691)" in mod.BOUNDS_QUERY
+    for value in (
+        "primary",
+        "primary_link",
+        "secondary",
+        "tertiary",
+        "residential",
+        "unclassified",
+    ):
+        assert value in mod.PUBLIC_ROAD_VALUES
+        assert value in mod.BOUNDS_QUERY
+    assert "service" not in mod.BOUNDS_QUERY
+
+
+def test_merge_bounds_appends_once_and_keeps_existing_features():
+    mod = _extract_osm()
+    existing = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": None,
+                "properties": {"golf": "green", "osm_type": "way", "osm_id": 99},
+            },
+            {
+                "type": "Feature",
+                "geometry": None,
+                "properties": {"highway": "service", "osm_type": "way", "osm_id": 98},
+            },
+        ],
+    }
+    fetched = mod.osm_to_geojson(BOUNDS_OSM)
+    merged = mod.merge_bounds(existing, fetched)
+    ids = [f["properties"]["osm_id"] for f in merged["features"]]
+    assert ids == [99, 98, 3570691, 21]  # the fetched service road is dropped
+    assert merged["features"][2]["geometry"]["type"] == "Polygon"
+    assert mod.merge_bounds(merged, fetched)["features"] == merged["features"]
+
+
+def test_committed_osm_has_the_course_boundary_and_public_roads(osm):
+    boundary = _features(osm, "leisure", "golf_course")
+    assert len(boundary) == 1
+    assert boundary[0]["properties"]["osm_id"] == 3570691
+    assert boundary[0]["geometry"]["type"] == "MultiPolygon"
+    assert len(boundary[0]["geometry"]["coordinates"]) == 3
+    names = {f["properties"].get("name") for f in _features(osm, "highway", "primary")}
+    assert "Junipero Serra Boulevard" in names
+    assert len(_features(osm, "golf", "hole")) == 18  # the golf features are untouched
+    assert len(_features(osm, "golf", "green")) == 29
+    assert len(_features(osm, "natural", "tree")) > 1000
