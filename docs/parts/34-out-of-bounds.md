@@ -82,6 +82,36 @@ Nothing in the data contract changes: lie code 7 is already in it.
 2. **The rule.** Tests first, on synthetic shapes: a cell outside the boundary is 7; a cell inside is not; a cell on a road strip inside the boundary is 7 and one a cell beyond the half width is not; a fairway polygon that sticks out of the boundary keeps its lie; a tree outside is 7; with no boundary and no roads the grid equals today's. On the real course: every hole builds with at least one out of bounds cell where its corridor leaves the boundary, pin on a green cell, every named tee on a tee cell, no playable cell cut off from the green. Then `geometry.py`.
 3. **Bundles.** Copy `app/public/data/player.json` to `solver/out/player.json`, then for every hole `caddie hole <n>`, `caddie solve <n> --mode drop --player out/player.json`, `caddie export <n> --mode drop --player out/player.json --to-app`. Test first (`loader.test.ts`): at least one shipped bundle has a lie 7 cell. Report the tee value of every hole before and after, and the count of out of bounds cells, in this file and in the PR.
 
+## Result (2026-12-06)
+
+Built and solved with the shipped `player.json`, `drop` mode. The tee value is the expected strokes from the black tee cell. "Before" is the bundle on `main` at dc9706e.
+
+| Hole | Par | Cells in the corridor | Out of bounds cells | Tee value before | Tee value after | Change | Sweeps |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 5 | 3188 | 1598 | 6.763 | 7.065 | +0.302 | 11 |
+| 2 | 4 | 2916 | 595 | 6.372 | 6.433 | +0.061 | 11 |
+| 3 | 3 | 1520 | 303 | 5.302 | 5.268 | -0.034 | 10 |
+| 4 | 3 | 1091 | 143 | 5.060 | 5.066 | +0.006 | 18 |
+| 5 | 4 | 2791 | 165 | 6.168 | 6.168 | +0.000 | 40 |
+| 6 | 4 | 2481 | 477 | 6.312 | 6.434 | +0.122 | 12 |
+| 7 | 5 | 2859 | 154 | 7.079 | 7.099 | +0.020 | 14 |
+| 8 | 3 | 1140 | 222 | 5.354 | 5.500 | +0.146 | 15 |
+| 9 | 4 | 2003 | 70 | 6.056 | 6.065 | +0.009 | 11 |
+| 10 | 4 | 3439 | 168 | 6.207 | 6.214 | +0.007 | 11 |
+| 11 | 4 | 1746 | 0 | 5.758 | 5.758 | +0.000 | 11 |
+| 12 | 4 | 4124 | 244 | 6.584 | 6.585 | +0.001 | 12 |
+| 13 | 4 | 2162 | 212 | 5.816 | 5.819 | +0.003 | 9 |
+| 14 | 3 | 1286 | 300 | 4.888 | 4.882 | -0.006 | 14 |
+| 15 | 4 | 1750 | 340 | 5.764 | 5.792 | +0.028 | 11 |
+| 16 | 5 | 2365 | 326 | 6.913 | 6.942 | +0.029 | 12 |
+| 17 | 3 | 1068 | 365 | 4.524 | 4.609 | +0.085 | 8 |
+| 18 | 4 | 2472 | 405 | 6.386 | 6.459 | +0.073 | 11 |
+
+- Hole 11 has no out of bounds cell and its bundle is byte for byte the same. No grid changed shape, and no tee, bunker or green cell changed on any hole.
+- The largest moves are hole 1 (+0.302), hole 8 (+0.146), hole 6 (+0.122), hole 17 (+0.085) and hole 18 (+0.073). Holes 3 and 14 went down a little (0.034 and 0.006): where trees outside the course became out of bounds, a ball that used to stop against them and chip out now drops beside them for one stroke.
+- Hole 1 loses half its corridor. Its fairway sits alone in one of the smaller boundary rings, which runs 15 to 20 m from the fairway on both sides, and Junipero Serra Boulevard lies between the tees and the fairway. Hole 17 has out of bounds about 15 m right of the black tee for the whole hole. Whether the mapped line is the real line on these two holes has not been checked on the course.
+- `app/public/data` is 760 KB, as before (the files keep their sizes).
+
 ## Done when
 
 `uv run pytest tests/test_geometry.py` and `npm test` are green, `solver/out/<n>_lie.png` shows red cells along the roads and outside the course, and in the app's Simulate mode a shot that lands on the road beside a green is called out of bounds.

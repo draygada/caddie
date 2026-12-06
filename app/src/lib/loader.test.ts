@@ -120,6 +120,25 @@ describe('shipped bundles (part 23)', () => {
   })
 })
 
+describe('shipped bundles (part 34)', () => {
+  it('hole 1 has out of bounds cells where it leaves the course, and draws no new polygon', async () => {
+    stubFetch()
+    const b = await loadBundle(1, 'drop')
+    expect(b.lie.filter((v) => v === 7).length).toBeGreaterThan(0)
+    expect(b.meta.polygons.ob).toEqual([])
+  })
+
+  it.each(Array.from({ length: 18 }, (_, i) => i + 1))('hole %i still has a value and a club at its black tee', async (hole) => {
+    stubFetch()
+    const b = await loadBundle(hole, 'drop')
+    const [x, y] = b.meta.tees.black
+    const i = Math.floor(y / b.meta.cell_m) * b.meta.cols + Math.floor(x / b.meta.cell_m)
+    expect(b.lie[i]).toBe(1)
+    expect(Number.isFinite(b.value[i])).toBe(true)
+    expect(b.club[i]).not.toBe(255)
+  })
+})
+
 describe('vercel.json (part 23)', () => {
   it('does not cache /data as immutable, since part 19 replaces the files', () => {
     const cfg = JSON.parse(readFileSync(join(DATA_DIR, '..', '..', '..', 'vercel.json'), 'utf8')) as {
