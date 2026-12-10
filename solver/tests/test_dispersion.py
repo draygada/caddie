@@ -755,3 +755,36 @@ def test_fit_gives_each_club_its_offset(offset_shots_csv, tmp_path):
     assert player_from_json(doc).clubs["sw"].mu_theta_deg == pytest.approx(sw.mu_theta_deg)
     del doc["clubs"]["sw"]["mu_theta_deg"]
     assert player_from_json(doc).clubs["sw"].mu_theta_deg == 0.0
+
+
+# part 36 -------------------------------------------------------------------
+
+
+def _carry_ratios_doc() -> dict:
+    from caddie.dispersion import (
+        CLUB_ORDER,
+        NOMINAL_CARRY,
+        NOMINAL_REF,
+        PRIOR_CARRY_FRACTION_OF_DRIVER,
+    )
+
+    return {
+        "club_order": list(CLUB_ORDER),
+        "prior_carry_fraction_of_driver": dict(PRIOR_CARRY_FRACTION_OF_DRIVER),
+        "nominal_carry": {c: r for c, r in NOMINAL_CARRY.items() if r is not None},
+        "nominal_ref": dict(NOMINAL_REF),
+    }
+
+
+def test_carry_ratios_fixture_matches_dispersion():
+    """docs/fixtures/carry_ratios.json mirrors the prefill ratios for the app (part 36).
+
+    Set CADDIE_WRITE_FIXTURES=1 to rewrite it after changing the ratios.
+    """
+    import os
+
+    path = FIXTURES / "carry_ratios.json"
+    doc = _carry_ratios_doc()
+    if os.environ.get("CADDIE_WRITE_FIXTURES") == "1":
+        path.write_text(json.dumps(doc, indent=1) + "\n")
+    assert json.loads(path.read_text()) == doc

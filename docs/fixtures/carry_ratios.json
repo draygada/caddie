@@ -1,0 +1,41 @@
+{
+ "club_order": [
+  "driver",
+  "3w",
+  "5h",
+  "6i",
+  "7i",
+  "8i",
+  "9i",
+  "pw",
+  "sw",
+  "sw70",
+  "sw50",
+  "sw30"
+ ],
+ "prior_carry_fraction_of_driver": {
+  "driver": 1.0,
+  "5h": 0.8,
+  "7i": 0.65,
+  "9i": 0.55,
+  "sw": 0.4
+ },
+ "nominal_carry": {
+  "3w": 0.92,
+  "6i": 1.08,
+  "8i": 0.92,
+  "pw": 0.9,
+  "sw70": 0.78,
+  "sw50": 0.56,
+  "sw30": 0.33
+ },
+ "nominal_ref": {
+  "3w": "driver",
+  "6i": "7i",
+  "8i": "7i",
+  "pw": "9i",
+  "sw70": "sw",
+  "sw50": "sw",
+  "sw30": "sw"
+ }
+}

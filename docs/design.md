@@ -173,7 +173,7 @@ Impeccable is installed from the project root with `npx impeccable skills instal
 
 **Targeted commands, when a specific problem shows up:** `typeset` if numbers do not line up, `layout` if the panel feels crowded, `clarify` for copy that fails section 7, `adapt` after testing on a 375 px phone, `harden` before M2 for offline and stale-GPS states, `quieter` if an audit finds more than one accent colour on screen.
 
-**Never run:** `bolder`, `delight`, `overdrive`, `animate` beyond the play-it-out hop. The surface is a satellite photo and an instrument panel; decoration competes with the only thing the golfer needs to read.
+**Never run:** `bolder`, `delight`, `overdrive`. The surface is a satellite photo and an instrument panel; decoration competes with the only thing the golfer needs to read.
 
 **Acceptance for any UI PR:** `/impeccable audit` reports no accessibility or responsiveness failures; every number uses tabular figures; `--rec` appears on at most three elements; every tappable control is at least 48 px; the collapsed panel is readable at arm's length on a phone in sunlight (test it outdoors once, really).
 
