@@ -142,8 +142,12 @@ App (branch `part/1x-...`): see `app/CLAUDE.md`.
 | 30 | `docs/parts/30-tee-clears-trees.md` | `mdp.py`, `value_iteration.py`, `online.py`, `shot.ts`; a teed shot is not stopped by trees on the climb |
 | 32 | `docs/parts/32-bunker-model.md` | bunker shots: higher mishit rate, distance cap, roll by landing lie; `mdp.py`, `online.py`, `shot.ts`, `aim.ts` |
 | 33 | `docs/parts/33-all-eighteen.md` | `cli.py` hole list, hole files and bundles for 4 to 9 and 13 to 18, plus the app hole list and picker |
+| 35 | `docs/parts/35-onboarding-decisions.md` | this file's Hosting, Accounts, Personal solves and Golfer input rows and the Account data contract; docs only |
+| 36 | `docs/parts/36-bag-on-phone.md` | onboarding screens, club picker, STMax reader and review screen, the "Sample golfer" label, planning with the golfer's bag |
+| 37 | `docs/parts/37-accounts.md` | Supabase sign-in by 6-digit email code, tables and access rules, saved bag, course shot upload, "Delete my account" |
+| 38 | `docs/parts/38-personal-solves.md` | the Modal solve job, "Update my caddie", the Home status line, download and offline cache of the golfer's 18 holes |
 
-Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12, then 1, 2, 3 (part 31), then the other twelve (part 33). Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 19, 20 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
+Build order: 01, 02, 03, 04, 05, 08 (solver can produce a bundle) then 09, 10, 11, 13 (M1 app) then 06, 07, 12, 14 (online step, evaluation, M2). Hole order: 10, 11, 12, then 1, 2, 3 (part 31), then the other twelve (part 33). Part 16 (approach benchmark) comes after 07 and before 14. Remaining order: 14, 17, 18, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 19, 20, then onboarding: 35, 36, 37, 38 (see `docs/roadmap.md`); part 19 needs the launch monitor export and can start its converter slice as soon as the first export exists.
 
 Repo: https://github.com/draygada/caddie (private). Python 3.12, Node 20. Handicap 15. Driver is always hit off a tee on the simulator; every other club off the mat.
 
