@@ -1,0 +1,334 @@
+{
+ "note": "The SW export with every yard column converted to meters (2 decimals) and its units row set to M. Read as is.",
+ "outcome": "read",
+ "units": "M",
+ "groups": [
+  {
+   "name": "SW",
+   "club": "sw",
+   "shots": [
+    {
+     "club": "sw",
+     "carry_m": 67.67,
+     "total_m": 68.58,
+     "lateral_m": -15.54,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 84.12,
+     "total_m": 82.3,
+     "lateral_m": -12.8,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 72.24,
+     "total_m": 72.24,
+     "lateral_m": -6.4,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 75.9,
+     "total_m": 78.64,
+     "lateral_m": -7.32,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 101.5,
+     "total_m": 109.73,
+     "lateral_m": 7.32,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 89.61,
+     "total_m": 88.7,
+     "lateral_m": -22.86,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 86.87,
+     "total_m": 85.95,
+     "lateral_m": -8.23,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 79.55,
+     "total_m": 83.21,
+     "lateral_m": -8.23,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 87.78,
+     "total_m": 86.87,
+     "lateral_m": -27.43,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 92.35,
+     "total_m": 91.44,
+     "lateral_m": -13.72,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 103.33,
+     "total_m": 106.07,
+     "lateral_m": -7.32,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 73.15,
+     "total_m": 74.07,
+     "lateral_m": -8.23,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.81,
+     "total_m": 77.72,
+     "lateral_m": -8.23,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 71.32,
+     "total_m": 73.15,
+     "lateral_m": -5.49,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 92.35,
+     "total_m": 92.35,
+     "lateral_m": -21.03,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 58.52,
+     "total_m": 59.44,
+     "lateral_m": -7.32,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 64.01,
+     "total_m": 65.84,
+     "lateral_m": -5.49,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.81,
+     "total_m": 77.72,
+     "lateral_m": -8.23,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 80.47,
+     "total_m": 81.38,
+     "lateral_m": -17.37,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 85.04,
+     "total_m": 84.12,
+     "lateral_m": -21.03,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 97.84,
+     "total_m": 133.5,
+     "lateral_m": 11.89,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 83.21,
+     "total_m": 85.04,
+     "lateral_m": -21.95,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 58.52,
+     "total_m": 61.26,
+     "lateral_m": 28.35,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 89.61,
+     "total_m": 89.61,
+     "lateral_m": -19.2,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 66.75,
+     "total_m": 67.67,
+     "lateral_m": 0.0,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 87.78,
+     "total_m": 89.61,
+     "lateral_m": -17.37,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.81,
+     "total_m": 79.55,
+     "lateral_m": -9.14,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 79.55,
+     "total_m": 80.47,
+     "lateral_m": -12.8,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 75.9,
+     "total_m": 76.81,
+     "lateral_m": -10.06,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 81.38,
+     "total_m": 83.21,
+     "lateral_m": -11.89,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 85.04,
+     "total_m": 85.04,
+     "lateral_m": -10.97,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 83.21,
+     "total_m": 82.3,
+     "lateral_m": -7.32,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 63.09,
+     "total_m": 66.75,
+     "lateral_m": 18.29,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 83.21,
+     "total_m": 85.04,
+     "lateral_m": 4.57,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 83.21,
+     "total_m": 82.3,
+     "lateral_m": -21.03,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 89.61,
+     "total_m": 89.61,
+     "lateral_m": -16.46,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.81,
+     "total_m": 82.3,
+     "lateral_m": 19.2,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 78.64,
+     "total_m": 80.47,
+     "lateral_m": -3.66,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 71.32,
+     "total_m": 71.32,
+     "lateral_m": -8.23,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.81,
+     "total_m": 78.64,
+     "lateral_m": -4.57,
+     "lie": "mat",
+     "date": "2026-11-23"
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

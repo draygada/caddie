@@ -46,7 +46,7 @@ Interfaces, as the app's lint rule asks. `source` is a union of two string liter
 - Layout as found in part 27: title rows (one carries "PRACTICE: m/d/yyyy"), the `SHOT` column row, the `#` units row, a club name row, shot rows, an `AVG` row.
 - Units from the units row: `YD` or `M` for OFFLINE, CARRY and TOTAL. Anything else: the file is not read.
 - Club names by pattern: `DRIVER`, `<n> WOOD`, `<n> HYBRID`, `<n> IRON`, `PW`, `GW`, `SW`, `LW`, giving `driver`, `<n>w`, `<n>h`, `<n>i`, `pw`, `gw`, `sw`, `lw`. An unmatched name keeps its shots under the raw name for the golfer to match on the review screen.
-- A row is dropped, with its reason kept: missing or non-numeric carry (`no carry`), carry of zero or less (`carry not above zero`). Duplicates are dropped when shots join the bag, not in the reader (`already in your bag`): same club, date, carry, total and lateral.
+- A row is dropped, with its reason kept: missing or non-numeric carry (`no carry`), carry of zero or less (`carry not above zero`); then a missing or non-numeric total (`no total`) or offline (`no offline`), since a clean shot needs all three. Duplicates are dropped when shots join the bag, not in the reader (`already in your bag`): same club, date, carry, total and lateral.
 - Everything else stays, tops and thin shots included.
 - A file with no `SHOT` row, or with units the reader does not know: "We can't read this file yet. Send it to us and we'll add it."
 - Python behaves the same except that it raises on an unmatched club name instead of keeping it (the command line has no review screen).

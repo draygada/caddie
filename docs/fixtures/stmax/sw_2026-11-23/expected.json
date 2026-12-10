@@ -1,0 +1,334 @@
+{
+ "note": "Real STMax export, SW, 2026-11-23. Meters are yards x 0.9144, rounded to 4 decimals. Shots 13 and 18 are identical and both stay.",
+ "outcome": "read",
+ "units": "YD",
+ "groups": [
+  {
+   "name": "SW",
+   "club": "sw",
+   "shots": [
+    {
+     "club": "sw",
+     "carry_m": 67.6656,
+     "total_m": 68.58,
+     "lateral_m": -15.5448,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 84.1248,
+     "total_m": 82.296,
+     "lateral_m": -12.8016,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 72.2376,
+     "total_m": 72.2376,
+     "lateral_m": -6.4008,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 75.8952,
+     "total_m": 78.6384,
+     "lateral_m": -7.3152,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 101.4984,
+     "total_m": 109.728,
+     "lateral_m": 7.3152,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 89.6112,
+     "total_m": 88.6968,
+     "lateral_m": -22.86,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 86.868,
+     "total_m": 85.9536,
+     "lateral_m": -8.2296,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 79.5528,
+     "total_m": 83.2104,
+     "lateral_m": -8.2296,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 87.7824,
+     "total_m": 86.868,
+     "lateral_m": -27.432,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 92.3544,
+     "total_m": 91.44,
+     "lateral_m": -13.716,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 103.3272,
+     "total_m": 106.0704,
+     "lateral_m": -7.3152,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 73.152,
+     "total_m": 74.0664,
+     "lateral_m": -8.2296,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.8096,
+     "total_m": 77.724,
+     "lateral_m": -8.2296,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 71.3232,
+     "total_m": 73.152,
+     "lateral_m": -5.4864,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 92.3544,
+     "total_m": 92.3544,
+     "lateral_m": -21.0312,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 58.5216,
+     "total_m": 59.436,
+     "lateral_m": -7.3152,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 64.008,
+     "total_m": 65.8368,
+     "lateral_m": -5.4864,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.8096,
+     "total_m": 77.724,
+     "lateral_m": -8.2296,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 80.4672,
+     "total_m": 81.3816,
+     "lateral_m": -17.3736,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 85.0392,
+     "total_m": 84.1248,
+     "lateral_m": -21.0312,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 97.8408,
+     "total_m": 133.5024,
+     "lateral_m": 11.8872,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 83.2104,
+     "total_m": 85.0392,
+     "lateral_m": -21.9456,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 58.5216,
+     "total_m": 61.2648,
+     "lateral_m": 28.3464,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 89.6112,
+     "total_m": 89.6112,
+     "lateral_m": -19.2024,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 66.7512,
+     "total_m": 67.6656,
+     "lateral_m": 0.0,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 87.7824,
+     "total_m": 89.6112,
+     "lateral_m": -17.3736,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.8096,
+     "total_m": 79.5528,
+     "lateral_m": -9.144,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 79.5528,
+     "total_m": 80.4672,
+     "lateral_m": -12.8016,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 75.8952,
+     "total_m": 76.8096,
+     "lateral_m": -10.0584,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 81.3816,
+     "total_m": 83.2104,
+     "lateral_m": -11.8872,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 85.0392,
+     "total_m": 85.0392,
+     "lateral_m": -10.9728,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 83.2104,
+     "total_m": 82.296,
+     "lateral_m": -7.3152,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 63.0936,
+     "total_m": 66.7512,
+     "lateral_m": 18.288,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 83.2104,
+     "total_m": 85.0392,
+     "lateral_m": 4.572,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 83.2104,
+     "total_m": 82.296,
+     "lateral_m": -21.0312,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 89.6112,
+     "total_m": 89.6112,
+     "lateral_m": -16.4592,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.8096,
+     "total_m": 82.296,
+     "lateral_m": 19.2024,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 78.6384,
+     "total_m": 80.4672,
+     "lateral_m": -3.6576,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 71.3232,
+     "total_m": 71.3232,
+     "lateral_m": -8.2296,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "sw",
+     "carry_m": 76.8096,
+     "total_m": 78.6384,
+     "lateral_m": -4.572,
+     "lie": "mat",
+     "date": "2026-11-23"
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

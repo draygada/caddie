@@ -1,0 +1,71 @@
+{
+ "note": "9 iron shots 1 to 5 of the real export with shot 2 carry blank, shot 3 carry text, shot 4 carry zero, then two SW shots under the unknown name CHIPPER.",
+ "outcome": "read",
+ "units": "YD",
+ "groups": [
+  {
+   "name": "9 IRON",
+   "club": "9i",
+   "shots": [
+    {
+     "club": "9i",
+     "carry_m": 109.728,
+     "total_m": 110.6424,
+     "lateral_m": -23.7744,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "9i",
+     "carry_m": 110.6424,
+     "total_m": 141.732,
+     "lateral_m": -64.9224,
+     "lie": "mat",
+     "date": "2026-11-23"
+    }
+   ]
+  },
+  {
+   "name": "CHIPPER",
+   "club": null,
+   "shots": [
+    {
+     "club": "CHIPPER",
+     "carry_m": 67.6656,
+     "total_m": 68.58,
+     "lateral_m": -15.5448,
+     "lie": "mat",
+     "date": "2026-11-23"
+    },
+    {
+     "club": "CHIPPER",
+     "carry_m": 84.1248,
+     "total_m": 82.296,
+     "lateral_m": -12.8016,
+     "lie": "mat",
+     "date": "2026-11-23"
+    }
+   ]
+  }
+ ],
+ "skipped": [
+  {
+   "line": 9,
+   "name": "9 IRON",
+   "shot": "2",
+   "reason": "no carry"
+  },
+  {
+   "line": 10,
+   "name": "9 IRON",
+   "shot": "3",
+   "reason": "no carry"
+  },
+  {
+   "line": 11,
+   "name": "9 IRON",
+   "shot": "4",
+   "reason": "carry not above zero"
+  }
+ ]
+}
