@@ -1,6 +1,6 @@
 # Caddie: project rules for agents
 
-A personalized golf caddie for Stanford Golf Course, all 18 holes (10 to 12 first, 1 to 3 in part 31, the rest in part 33). Hole play is a Markov decision process; a Python solver computes the optimal club and aim from every position offline, and a TypeScript web app shows it, first on a desktop (M1) and then on a phone with GPS (M2). CS 238 final project, Diego Raygada and Hylton Harvey.
+A personalized golf caddie for Stanford Golf Course, all 18 holes (10 to 12 first, 1 to 3 in part 31, the rest in part 33). Hole play is a Markov decision process; a Python solver computes the optimal club and aim from every position offline, and a TypeScript web app shows it, first on a desktop (M1) and then on a phone with GPS (M2). CS 238 final project, Diego Raygada and Hylton Harvey. Since part 35 the owners also use it themselves and share it with friends, each golfer with their own bag and their own solved course.
 
 Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUDE.md` or `app/CLAUDE.md`), then the one part file for your task in `docs/parts/`.
 
@@ -19,7 +19,7 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
 | Topic | Decision |
 | --- | --- |
 | Repo | Monorepo. `solver/` Python (uv). `app/` TypeScript (Vite, React, MapLibre GL, Tailwind, Zustand). Joined only by files in `app/public/data/`. |
-| Hosting | No backend. Static on Vercel. PWA with service worker in M2. |
+| Hosting | Static on Vercel, PWA with service worker in M2. Supabase (free plan) holds email sign-in, the database and file storage; Modal (Starter plan, with a monthly spending limit) runs solves (part 35). |
 | Coordinates | Hole-local meters. Origin at the Black tee, +y toward the pin, +x to the golfer's right. Lat/lon only in `meta.json` and at the GPS edge. |
 | Grid | 5 m cells, row-major, row 0 at the tee end. |
 | State | `(cell, lie)`, lie in {tee, fairway, rough, bunker, green}. Water and OB are terrain rules, not states. |
@@ -39,6 +39,9 @@ Read this file, then the CLAUDE.md of the half you are working in (`solver/CLAUD
 | Tee and pin | Grid origin and rotation are fixed at the Black tee; the player may choose any tee box in the app (the value grid does not depend on where you start). Pin fixed at the green centroid. |
 | App M1 | Heatmap, click-to-place ball, club + arrow + expected strokes, play-it-out animation + histogram. Simulate later became the Play screen with one chosen shot at a time (part 29). |
 | App M2 | GPS, lie override buttons, rollout in a Web Worker, PWA offline, Vercel. |
+| Accounts | Email sign-in with a 6-digit code typed into the app, not a magic link (on an iPhone a link opens Safari, whose storage is not the home screen app's). One bag per account. Signed out, everything works with the shipped `player.json` and bundles, labeled "Sample golfer". Onboarding asks for the bag first and the email last; the bag stays on the phone until then (part 35). |
+| Personal solves | All 18 holes, Drop mode only, each hole warm-started from the sample golfer's value grid. A solve runs when the golfer taps "Update my caddie" (onboarding taps it for them at the end); one solve per account at a time, and a new tap replaces a queued one. Until it is done, the app plans with the golfer's bag on top of the sample bundles (part 35). |
+| Golfer input | The golfer ticks the clubs in their bag and confirms a carry for each, prefilled from the driver carry with the existing nominal ratios. STMax exports may be imported; other launch monitors only from a real export. A typed carry centres a prior worth 5 pseudo-shots, and imported shots refine it by the existing conjugate update. Clubs without shots borrow the sample golfer's spreads, marked "estimated" (part 35). |
 | Tests | pytest on a 10x10 toy hole; vitest on `grid.ts` and `shot.ts`; GitHub Actions on PR. |
 
 ## Data contract (the only interface between halves)
