@@ -99,6 +99,17 @@ Binary files next to it, all `rows x cols`, row-major, little-endian:
 | `club.u8` | uint8 | index into `meta.clubs`; 255 for terminal or out-of-grid |
 | `dir.u8` | uint8 | index into `meta.directions_deg`; 255 for terminal or out-of-grid |
 
+### Account data
+
+Kept per account in Supabase (part 35); exact table columns are part 37's.
+
+- **Bag.** The clubs the golfer ticked, in bag order, each with a carry in meters and a source (`typed` or `prefilled`), and the time of the last change.
+- **Shots.** The canonical CSV columns (`club, carry_m, total_m, lateral_m, lie, date`) plus `source`: `stmax` for an import, `course` for a shot marked in Play. Append only.
+- **Solve status.** One of `queued`, `running`, `done`, `failed`, with the number of holes done (0 to 18).
+- **Personal bundles.** The same five files as the shipped bundles, `meta.json, lie.u8, value.f32, club.u8, dir.u8`, at `<account id>/<hole>/drop/` in a private storage bucket. The golfer's fitted `player.json` at `<account id>/player.json`.
+
+The shipped `app/public/data/` stays as the sample golfer.
+
 Grid to lat/lon: `x_east = x cos(rot) + y sin(rot)`, `y_north = -x sin(rot) + y cos(rot)` with `rot = rotation_deg` in radians (the inverse of `rotate` in `geometry.py`, which turns east/north into grid x/y), then `lat = origin.lat + y_north / 111320`, `lon = origin.lon + x_east / (111320 cos(origin.lat))`. Exact enough over 600 m. Both halves implement this and are tested against the same three fixture points in `docs/fixtures/geo_points.json`.
 
 ## Part index
