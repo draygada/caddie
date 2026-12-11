@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import type { Bag, BagEntry } from './lib/bag'
 import { policyAt, valueNearest } from './lib/grid'
+import { testBundle } from './lib/testBundle'
 import { readToyBundle, toyPlayerDoc } from './lib/toyFiles'
 import type { RolloutResult } from './lib/rollout'
 import type { HoleBundle, Lie, Player, XY } from './lib/types'
-import { initialState, type RolloutClientLike, setRolloutClient, useStore } from './store'
+import { currentAim, gridRecommendation, initialState, LOG_STORAGE_KEY, migrateStored, planningPlayer, type RolloutClientLike, setRolloutClient, useStore } from './store'
 
 beforeEach(() => useStore.setState(initialState))
 
@@ -251,5 +253,179 @@ describe('worker wiring (part 12 slice 6)', () => {
     useStore.setState({ bundle, player: toyPlayerDoc(), useWorker: true })
     useStore.getState().setBall(tee)
     expect(useStore.getState().recommendation?.source).toBe('grid')
+  })
+})
+
+describe('planning with the bag (part 36 slice 5)', () => {
+  const base = toyPlayerDoc()
+  const club = (mu_c: number) => ({ ...base.clubs.test7i, mu_c })
+  /** The shipped golfer: the grid below was solved for these clubs. */
+  const sample: Player = {
+    ...base,
+    clubs: { driver: club(45), '3w': club(40), '7i': club(20) },
+    club_order: ['driver', '3w', '7i'],
+  }
+  /** The grid names the 3 wood in every cell; this golfer carries none. */
+  const bundle = testBundle({ club: new Uint8Array(100).fill(1) }, { clubs: ['driver', '3w', '7i'] })
+  const entry = (id: string, carry_m: number | null): BagEntry => ({ club: id, carry_m, source: 'typed' })
+  const bagOf = (...clubs: BagEntry[]): Bag => ({ clubs, shots: [], updatedAt: '2026-12-10T00:00:00.000Z' })
+  const bag = bagOf(entry('driver', 42), entry('8i', 18))
+  const from = { x: 27.5, y: 2.5 }
+  const s = useStore.getState
+  const flush = () => new Promise((r) => setTimeout(r, 0))
+
+  class FakeClient implements RolloutClientLike {
+    players: Player[] = []
+    resolvers: ((r: RolloutResult | null) => void)[] = []
+    bundles = 0
+    setBundle() {
+      this.bundles += 1
+    }
+    recommend(player: Player): Promise<RolloutResult | null> {
+      this.players.push(player)
+      return new Promise((resolve) => this.resolvers.push(resolve))
+    }
+    terminate() {
+      this.players = []
+    }
+  }
+  const answer: RolloutResult = { club: '8i', dir_deg: 4, expected_strokes: 2.5, baseline_pin_strokes: 2.6, q: new Float32Array(0) }
+
+  afterEach(() => {
+    setRolloutClient(null)
+    useStore.setState(initialState)
+  })
+
+  it('with no bag the player is the sample and the worker stays off', () => {
+    const client = new FakeClient()
+    setRolloutClient(client)
+    s().setSamplePlayer(sample)
+    useStore.setState({ bundle })
+    s().setBall(from)
+    expect(s().player).toBe(sample)
+    expect(s().recommendation?.club).toBe('3w')
+    expect(client.players).toHaveLength(0)
+  })
+
+  it('a bag makes the golfer the player, whichever of the two arrives first, and clearing it brings the sample back', () => {
+    s().setSamplePlayer(sample)
+    s().setBag(bag)
+    expect(s().player?.club_order).toEqual(['driver', '8i'])
+    expect(s().player?.clubs['8i'].mu_c).toBe(18)
+    s().setBag(null)
+    expect(s().player).toBe(sample)
+
+    useStore.setState({ ...initialState, bag }) // as after a reload: the bag before player.json
+    s().setSamplePlayer(sample)
+    expect(s().player?.club_order).toEqual(['driver', '8i'])
+    expect(s().samplePlayer).toBe(sample)
+  })
+
+  it('a bag with no carry yet still plans with the sample', () => {
+    s().setSamplePlayer(sample)
+    s().setBag(bagOf(entry('4i', null)))
+    expect(s().player).toBe(sample)
+  })
+
+  it('asks the worker for the golfer as soon as the bag is set, and again on each move', async () => {
+    const client = new FakeClient()
+    setRolloutClient(client)
+    s().setSamplePlayer(sample)
+    useStore.setState({ bundle })
+    s().setBall(from)
+    s().setBag(bag)
+    expect(client.players).toEqual([s().player])
+    client.resolvers[0](answer)
+    await flush()
+    expect(s().recommendation).toMatchObject({ club: '8i', source: 'worker' })
+    s().setBall({ x: 27.5, y: 12.5 })
+    expect(client.players).toHaveLength(2)
+  })
+
+  it('ignores a worker answer that was for another player', async () => {
+    const client = new FakeClient()
+    setRolloutClient(client)
+    s().setSamplePlayer(sample)
+    useStore.setState({ bundle })
+    s().setBall(from)
+    s().setBag(bag)
+    s().setBag(null)
+    client.resolvers[0](answer)
+    await flush()
+    expect(s().recommendation).toMatchObject({ club: '3w', source: 'grid' })
+  })
+
+  it('the first grid answer is a club the golfer carries, and never the driver off the fairway', () => {
+    s().setSamplePlayer(sample)
+    s().setBag(bag)
+    useStore.setState({ bundle })
+    s().setBall(from) // a fairway cell: the driver (42) is nearer the 3 wood (40) but is hit only off a tee
+    expect(s().recommendation?.club).toBe('8i')
+    expect(currentAim(s())?.club).toBe('8i')
+    expect(gridRecommendation(bundle, from, s().player, 1)?.club).toBe('driver')
+  })
+
+  it('a new bag drops the club and target the player had chosen', () => {
+    s().setSamplePlayer(sample)
+    useStore.setState({ bundle })
+    s().setBall(from)
+    s().setAimClub('7i')
+    s().setBag(bag)
+    expect(s().aimClub).toBeNull()
+    expect(currentAim(s())?.club).toBe('8i')
+  })
+
+  it('course shots are still learned, on top of the golfer', () => {
+    s().setSamplePlayer(sample)
+    s().setBag(bag)
+    useStore.setState({ bundle })
+    s().setBall(from)
+    s().hitShot('8i')
+    s().setBall({ x: 27.5, y: 27.5 })
+    s().finishShot('normal')
+    s().setLearn(true)
+    const learned = planningPlayer(s())
+    expect(learned?.club_order).toEqual(['driver', '8i'])
+    expect(learned?.clubs['8i'].stats?.n).toBe(1)
+    expect(learned?.clubs['8i'].mu_c).toBeGreaterThan(18)
+    expect(gridRecommendation(bundle, from, learned)?.club).toBe('8i')
+  })
+
+  it('saves the bag, not the players, and loads it back', async () => {
+    const items = new Map<string, string>()
+    const before = useStore.persist.getOptions().storage
+    useStore.persist.setOptions({
+      storage: {
+        getItem: (k) => JSON.parse(items.get(k) ?? 'null'),
+        setItem: (k, v) => void items.set(k, JSON.stringify(v)),
+        removeItem: (k) => void items.delete(k),
+      },
+    })
+    try {
+      s().setSamplePlayer(sample)
+      s().setBag(bag)
+      const saved = items.get(LOG_STORAGE_KEY) ?? ''
+      expect(JSON.parse(saved)).toMatchObject({ version: 2, state: { bag } })
+      expect(saved).not.toMatch(/samplePlayer|club_order/)
+      useStore.setState(initialState)
+      items.set(LOG_STORAGE_KEY, saved)
+      await useStore.persist.rehydrate()
+      expect(s().bag).toEqual(bag)
+
+      // A phone that last ran the app before the bag existed keeps its shots.
+      useStore.setState(initialState)
+      const logs = { '2026-11-17:10': [] }
+      items.set(LOG_STORAGE_KEY, JSON.stringify({ version: 1, state: { logs, learn: true, scoreFix: {} } }))
+      await useStore.persist.rehydrate()
+      expect(s().bag).toBeNull()
+      expect(s().logs).toEqual(logs)
+      expect(s().learn).toBe(true)
+    } finally {
+      useStore.persist.setOptions({ storage: before })
+    }
+  })
+
+  it('migrateStored gives an old state an empty bag', () => {
+    expect(migrateStored({ logs: {}, learn: false, scoreFix: {} })).toEqual({ logs: {}, learn: false, scoreFix: {}, bag: null })
   })
 })

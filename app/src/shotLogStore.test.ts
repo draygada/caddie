@@ -173,7 +173,7 @@ describe('persistence', () => {
     vi.resetModules()
   })
 
-  it('a reload restores the log, the learn toggle and the score correction, and nothing else', async () => {
+  it('a reload restores the log, the learn toggle, the score correction and the bag, and nothing else', async () => {
     const storage = fakeStorage()
     vi.stubGlobal('localStorage', storage)
     vi.resetModules()
@@ -183,7 +183,7 @@ describe('persistence', () => {
     first.useStore.getState().hitShot(undefined, T0)
     first.useStore.getState().setLearn(true)
     const saved = JSON.parse(storage.items.get(LOG_STORAGE_KEY) ?? '{}') as { state: Record<string, unknown> }
-    expect(Object.keys(saved.state).sort()).toEqual(['learn', 'logs', 'scoreFix'])
+    expect(Object.keys(saved.state).sort()).toEqual(['bag', 'learn', 'logs', 'scoreFix'])
 
     vi.resetModules()
     const second = await import('./store')

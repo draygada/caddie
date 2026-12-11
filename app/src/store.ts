@@ -1,13 +1,15 @@
 /**
  * The single Zustand store (shape fixed in app/CLAUDE.md). Other parts add fields only
- * where their part file says. `player` and `bundle` are written with `useStore.setState`
- * by the loader caller; the recommendation is derived in a subscriber, never in render.
+ * where their part file says. `bundle` is written with `useStore.setState` by the loader
+ * caller, and the shipped player with `setSamplePlayer` (part 36); the recommendation is derived in a subscriber, never in render.
  */
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 
 import { type Aim, resolveAim, TARGET_RESET_M } from './lib/aim'
 import { aimOptions, aimZone, goodAims } from './lib/aimZone'
+import type { Bag } from './lib/bag'
+import { bagPlayer, isGolfer, playableClub } from './lib/bagPlayer'
 import { lieAt, policyAt, valueNearest } from './lib/grid'
 import type { Zone } from './lib/landingZone'
 import { learnedPlayer, type Observation } from './lib/learn'
@@ -38,7 +40,12 @@ export interface State {
   hole: HoleId
   mode: Mode
   tee: string
+  /** Who the caddie plans for: the golfer when there is a bag, otherwise the sample golfer. */
   player: Player | null
+  /** Part 36: the shipped `player.json`, the golfer the grids were solved for. */
+  samplePlayer: Player | null
+  /** Part 36: the golfer's bag, or null before they set one up. Persisted. */
+  bag: Bag | null
   bundle: HoleBundle | null
   ball: XY | null
   lieOverride: Lie | null
@@ -59,6 +66,9 @@ export interface State {
   /** Part 29: the shots hit in Simulate on this hole. Never saved. */
   sim: SimRound
   setScreen: (s: Screen) => void
+  setSamplePlayer: (p: Player) => void
+  /** Part 36: replace the bag, and the player with it; null goes back to the sample golfer. */
+  setBag: (bag: Bag | null) => void
   setHole: (h: HoleId) => void
   setMode: (m: Mode) => void
   setTee: (name: string) => void
@@ -102,6 +112,8 @@ export const initialState = {
   mode: 'drop' as Mode,
   tee: 'black',
   player: null,
+  samplePlayer: null as Player | null,
+  bag: null as Bag | null,
   bundle: null,
   ball: null,
   lieOverride: null,
@@ -141,7 +153,22 @@ export function simDone(s: Pick<State, 'sim'>): boolean {
   return s.sim.putts !== null
 }
 
+/** Part 36: the golfer's player, or the sample when no club in the bag has a carry yet. */
+function playerFor(sample: Player, bag: Bag | null): Player {
+  if (!bag) return sample
+  const golfer = bagPlayer(sample, bag)
+  return golfer.club_order.length > 0 ? golfer : sample
+}
+
 export const LOG_STORAGE_KEY = 'caddie.log'
+
+/** What outlives the tab. */
+type Stored = Pick<State, 'logs' | 'learn' | 'scoreFix' | 'bag'>
+
+/** Storage version 1 had no bag (part 36). Everything else in it is kept. */
+export function migrateStored(old: unknown): Stored {
+  return { bag: null, ...(old as Omit<Stored, 'bag'>) }
+}
 
 /** `localStorage` when there is one (the browser), else a store that forgets (node, private mode). */
 function logStorage(): StateStorage {
@@ -220,6 +247,12 @@ export const useStore = create<State>()(
   ...initialState,
   // Part 25: on the course the caddie always plans with the shots marked there.
   setScreen: (screen) => set(screen === 'play' ? { screen, learn: true, sim: NO_SIM } : { screen, sim: NO_SIM }),
+  setSamplePlayer: (samplePlayer) => set({ samplePlayer, player: playerFor(samplePlayer, get().bag) }),
+  // The chosen club may not be in the new bag, so the aim goes back to the caddie.
+  setBag: (bag) => {
+    const { samplePlayer, player } = get()
+    set({ bag, player: samplePlayer ? playerFor(samplePlayer, bag) : player, target: null, aimClub: null })
+  },
   setHole: (hole) => set({ hole, sim: NO_SIM }),
   setMode: (mode) => set({ mode }),
   setTee: (tee) => {
@@ -407,10 +440,11 @@ export const useStore = create<State>()(
     }),
     {
       name: LOG_STORAGE_KEY,
-      version: 1,
+      version: 2,
+      migrate: migrateStored,
       storage: createJSONStorage(logStorage),
-      // Only the log and the toggle outlive the tab; player.json is never written (part 15).
-      partialize: (s) => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix }),
+      // Only the log, the toggle and the bag outlive the tab; no player is ever written (part 15).
+      partialize: (s): Stored => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix, bag: s.bag }),
     },
   ),
 )
@@ -428,9 +462,12 @@ export function gridRecommendation(
   const policy = policyAt(bundle, ball)
   if (!policy) return null
   // Part 17: the grid's aim is for the cell centre; step off it if a tree blocks it from here.
-  const dir_deg = player ? clearAim(bundle, player, ball, lie ?? lieAt(bundle, ball), policy.club, policy.dir_deg) : policy.dir_deg
+  const from = lie ?? lieAt(bundle, ball)
+  // Part 36: the grid was solved for the sample golfer; name a club this player carries.
+  const club = player ? playableClub(player, policy.club, from) : policy.club
+  const dir_deg = player ? clearAim(bundle, player, ball, from, club, policy.dir_deg) : policy.dir_deg
   return {
-    club: policy.club,
+    club,
     dir_deg,
     expected_strokes: valueNearest(bundle, ball),
     source: 'grid',
@@ -581,8 +618,8 @@ export function planningPlayer(s: Pick<State, 'logs' | 'bundle' | 'player' | 'le
 export const WORKER_DRAWS = 100
 
 /**
- * Whenever ball, lieOverride or bundle changes: write the grid recommendation at once, and
- * when `useWorker` is on and a client is installed, post to the worker and replace it with
+ * Whenever ball, lieOverride, bundle or player changes: write the grid recommendation at once, and
+ * when `useWorker` is on or the player is not the sample golfer, and a client is installed, post to the worker and replace it with
  * the worker's answer (`source: 'worker'`). Stale answers resolve null and are ignored.
  * Runs outside React render.
  */
@@ -591,6 +628,7 @@ useStore.subscribe((state, prev) => {
     state.ball === prev.ball &&
     state.lieOverride === prev.lieOverride &&
     state.bundle === prev.bundle &&
+    state.player === prev.player &&
     state.useWorker === prev.useWorker &&
     state.learn === prev.learn &&
     (!state.learn || state.logs === prev.logs)
@@ -599,9 +637,11 @@ useStore.subscribe((state, prev) => {
   const grid = gridRecommendation(state.bundle, state.ball, state.player, state.lieOverride)
   state.setRecommendation(grid)
   const { bundle, ball, mode } = state
-  // Part 15: the grid was solved for the stored player, so a learned player needs the worker.
+  // Part 15: the grid was solved for the sample golfer, so a learned player needs the worker,
+  // and so does a golfer with their own bag (part 36).
   const player = planningPlayer(state)
-  if (!(state.useWorker || state.learn) || !rolloutClient || !bundle || !ball || !player || !grid) return
+  if (!rolloutClient || !bundle || !ball || !player || !grid) return
+  if (!(state.useWorker || state.learn || isGolfer(player))) return
   const lie = state.lieOverride ?? lieAt(bundle, ball)
   if (lie < 1 || lie > 4) return
   rolloutClient.setBundle(bundle)
@@ -610,7 +650,7 @@ useStore.subscribe((state, prev) => {
     .then((result) => {
       if (!result) return // superseded by a newer request
       const now = useStore.getState()
-      if (now.ball !== ball || now.bundle !== bundle || now.lieOverride !== state.lieOverride) return
+      if (now.ball !== ball || now.bundle !== bundle || now.lieOverride !== state.lieOverride || now.player !== state.player) return
       now.setRecommendation({
         club: result.club,
         dir_deg: result.dir_deg,

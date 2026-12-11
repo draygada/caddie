@@ -8,7 +8,21 @@
  */
 import type { Bag } from './bag'
 import { paramsFromStats, PRIOR_KAPPA, statsFromParams, updateClubStats } from './learn'
-import type { ClubParams, Player } from './types'
+import { TEE_ONLY_CLUBS } from './rollout'
+import type { ClubParams, Lie, Player } from './types'
+
+/**
+ * A player built from a bag. It keeps the sample golfer it was built on, because the shipped
+ * grids were solved for the sample: `playableClub` needs the sample's carries to read them.
+ */
+export interface GolferPlayer extends Player {
+  sample: Player
+}
+
+/** True for a player built from a bag (or learned on top of one), false for the sample golfer. */
+export function isGolfer(player: Player): player is GolferPlayer {
+  return 'sample' in player
+}
 
 /** Id of the club in `clubs` whose carry is nearest `carryM`; ties go to the first in `order`. */
 function nearestByCarry(clubs: Record<string, ClubParams>, order: readonly string[], carryM: number): string | null {
@@ -55,7 +69,7 @@ function priorParams(source: ClubParams, carryM: number): ClubParams {
  * (they cannot be planned with). Handicap, lie multipliers and putting come from the sample,
  * which is not modified.
  */
-export function bagPlayer(sample: Player, bag: Bag): Player {
+export function bagPlayer(sample: Player, bag: Bag): GolferPlayer {
   const clubs: Record<string, ClubParams> = {}
   const order: string[] = []
   for (const entry of bag.clubs) {
@@ -76,7 +90,7 @@ export function bagPlayer(sample: Player, bag: Bag): Player {
     }
     order.push(entry.club)
   }
-  return { ...sample, clubs, club_order: order }
+  return { ...sample, clubs, club_order: order, sample }
 }
 
 /** Clubs in the bag with no shots yet: their carry and spreads are estimates, shown as "estimated". */
@@ -88,11 +102,23 @@ export function estimatedClubs(bag: Bag): Set<string> {
 /**
  * The golfer's club to use where the sample grid names `sampleClub`: the same club when the
  * golfer carries it, otherwise the golfer's club whose carry is nearest the sample club's.
- * Null when the golfer has no clubs.
+ * Null when the golfer has no clubs. With `lie`, a tee-only club (the driver) is not offered off
+ * the tee unless the golfer carries nothing else.
  */
-export function nearestBagClub(player: Player, sampleClub: string, sample: Player): string | null {
+export function nearestBagClub(player: Player, sampleClub: string, sample: Player, lie?: Lie): string | null {
   if (player.clubs[sampleClub]) return sampleClub
   const ref = sample.clubs[sampleClub]
   if (!ref) throw new Error(`club ${sampleClub} is not in the sample player`)
-  return nearestByCarry(player.clubs, player.club_order, ref.mu_c)
+  const offTee = player.club_order.filter((id) => !TEE_ONLY_CLUBS.includes(id))
+  const order = lie === undefined || lie === 1 || offTee.length === 0 ? player.club_order : offTee
+  return nearestByCarry(player.clubs, order, ref.mu_c)
+}
+
+/**
+ * The club to hit where a shipped grid names `gridClub`: for a golfer, one from their bag; for
+ * the sample golfer, and for a club the sample does not know (the toy hole), `gridClub` itself.
+ */
+export function playableClub(player: Player, gridClub: string, lie: Lie): string {
+  if (!isGolfer(player) || !player.sample.clubs[gridClub]) return gridClub
+  return nearestBagClub(player, gridClub, player.sample, lie) ?? gridClub
 }

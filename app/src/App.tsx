@@ -36,7 +36,7 @@ export default function App() {
 
   useEffect(() => {
     loadPlayer()
-      .then((player) => useStore.setState({ player }))
+      .then((player) => useStore.getState().setSamplePlayer(player))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
   }, [])
 

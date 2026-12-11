@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { bagPlayer } from './bagPlayer'
 import { valueNearest } from './grid'
 import { mulberry32 } from './rng'
 import {
@@ -13,6 +14,7 @@ import {
   samplePutts,
   type Shot,
 } from './simulate'
+import { testBundle } from './testBundle'
 import { readToyBundle, toyPlayerDoc } from './toyFiles'
 import type { Lie } from './types'
 
@@ -182,5 +184,33 @@ describe('playOut from the player\'s own first shot (part 22)', () => {
     const good = histogramMean(histogram(tb, tp, tee, lie, 'drop', 400, 7))
     const wild = histogramMean(histogram(tb, tp, tee, lie, 'drop', 400, 7, { club, dir_deg: 80 }))
     expect(wild).toBeGreaterThan(good + 0.3)
+  })
+})
+
+describe('playOut with the golfer\'s bag (part 36 slice 5)', () => {
+  const club = (mu_c: number) => ({ ...player.clubs.test7i, mu_c })
+  const sample = { ...player, clubs: { driver: club(45), '3w': club(20) }, club_order: ['driver', '3w'] }
+  const golfer = bagPlayer(sample, {
+    clubs: [
+      { club: 'driver', carry_m: 21, source: 'typed' },
+      { club: '8i', carry_m: 12, source: 'typed' },
+    ],
+    shots: [],
+    updatedAt: '2026-12-10T00:00:00.000Z',
+  })
+  // Fairway everywhere, and the grid names the 3 wood, which this golfer does not carry.
+  const grid = testBundle({ club: new Uint8Array(100).fill(1) }, { clubs: ['driver', '3w'] })
+  const from = { x: 27.5, y: 2.5 }
+
+  it('after the first shot hits only clubs in the bag, and no driver off the fairway', () => {
+    const { shots } = playOut(grid, golfer, from, 1, 'drop', mulberry32(3), { club: 'driver', dir_deg: 0 })
+    expect(shots[0].club).toBe('driver')
+    expect(shots.length).toBeGreaterThan(1)
+    expect(new Set(shots.slice(1).map((s) => s.club))).toEqual(new Set(['8i']))
+  })
+
+  it('the histogram runs for a bag without the grid\'s club', () => {
+    const h = histogram(grid, golfer, from, 2, 'drop', 50)
+    expect([...h.values()].reduce((n, c) => n + c, 0)).toBe(50)
   })
 })

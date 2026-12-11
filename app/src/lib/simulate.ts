@@ -3,6 +3,7 @@
  * histogram of many. Mirrors solver/caddie/online.py `sample_sequence`; the shot model is
  * shot.ts, so the histogram mean should match the value grid within about 0.3 strokes.
  */
+import { playableClub } from './bagPlayer'
 import { distance, lieAt, policyAt } from './grid'
 import { mulberry32 } from './rng'
 import { clearAim, expectedPutts, sampleShot } from './shot'
@@ -52,7 +53,8 @@ export interface FirstShot {
 
 /**
  * Follow `policyAt` (nearest cell) from `from` until a green cell, then sample the putts.
- * With `first`, the first shot is the player's club and aim; the grid takes over after it.
+ * With `first`, the first shot is the player's club and aim; the grid takes over after it. A grid
+ * club the golfer does not carry is swapped for the nearest one in their bag (part 36).
  */
 export function playOut(
   b: HoleBundle,
@@ -72,11 +74,12 @@ export function playOut(
     const own = k === 0 && first ? first : null
     const policy = own ?? policyAt(b, pos)
     if (!policy) break // off the hole with no action: stop
+    const club = own ? own.club : playableClub(player, policy.club, currentLie)
     // Part 17: the grid's aim is for the cell centre; step off it if a tree blocks it from here.
     // The player's own aim is taken as given.
-    const dir_deg = own ? own.dir_deg : clearAim(b, player, pos, currentLie, policy.club, policy.dir_deg)
-    const s = sampleShot(b, player, pos, currentLie, policy.club, dir_deg, mode, rng)
-    shots.push({ from: pos, to: { x: s.x, y: s.y }, club: policy.club, dir_deg, lie: s.lie, reward: s.reward })
+    const dir_deg = own ? own.dir_deg : clearAim(b, player, pos, currentLie, club, policy.dir_deg)
+    const s = sampleShot(b, player, pos, currentLie, club, dir_deg, mode, rng)
+    shots.push({ from: pos, to: { x: s.x, y: s.y }, club, dir_deg, lie: s.lie, reward: s.reward })
     strokes += -s.reward
     pos = s.next
     currentLie = s.reward === -1 ? s.lie : lieAfter(b, pos)
