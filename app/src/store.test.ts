@@ -405,7 +405,7 @@ describe('planning with the bag (part 36 slice 5)', () => {
       s().setSamplePlayer(sample)
       s().setBag(bag)
       const saved = items.get(LOG_STORAGE_KEY) ?? ''
-      expect(JSON.parse(saved)).toMatchObject({ version: 2, state: { bag } })
+      expect(JSON.parse(saved)).toMatchObject({ version: 3, state: { bag } })
       expect(saved).not.toMatch(/samplePlayer|club_order/)
       useStore.setState(initialState)
       items.set(LOG_STORAGE_KEY, saved)
@@ -426,6 +426,91 @@ describe('planning with the bag (part 36 slice 5)', () => {
   })
 
   it('migrateStored gives an old state an empty bag', () => {
-    expect(migrateStored({ logs: {}, learn: false, scoreFix: {} })).toEqual({ logs: {}, learn: false, scoreFix: {}, bag: null })
+    expect(migrateStored({ logs: {}, learn: false, scoreFix: {} })).toEqual({ logs: {}, learn: false, scoreFix: {}, bag: null, onboarding: null })
+  })
+
+  it('migrateStored keeps the bag, logs and scoreFix of versions 1 and 2', () => {
+    const bag: Bag = { clubs: [], shots: [], updatedAt: 'x' }
+    expect(migrateStored({ logs: { k: [] }, learn: true, scoreFix: { k: 1 }, bag })).toEqual({
+      logs: { k: [] },
+      learn: true,
+      scoreFix: { k: 1 },
+      bag,
+      onboarding: null,
+    })
+  })
+})
+
+describe('onboarding draft (part 36 slice 6)', () => {
+  const NOW = '2026-12-10T00:00:00.000Z'
+  const entry = (club: string, carry_m: number | null): BagEntry => ({ club, carry_m, source: 'typed' })
+  const saved: Bag = { clubs: [entry('driver', 200), entry('7i', 130)], shots: [], updatedAt: NOW }
+
+  it('starts with no draft', () => {
+    expect(useStore.getState().onboarding).toBeNull()
+  })
+
+  it('opens at Welcome with an empty draft', () => {
+    useStore.getState().openOnboarding()
+    const o = useStore.getState().onboarding
+    expect(o?.step).toBe('welcome')
+    expect(o?.draft.clubs).toEqual([])
+  })
+
+  it('opening again resumes the same step with the same entries', () => {
+    const st = useStore.getState()
+    st.openOnboarding()
+    st.setOnboardingDraft(saved)
+    st.setOnboardingStep('carries')
+    useStore.getState().openOnboarding()
+    expect(useStore.getState().onboarding).toEqual({ step: 'carries', draft: saved })
+  })
+
+  it('Edit bag opens at the clubs step with the draft set to the current bag', () => {
+    useStore.setState({ bag: saved })
+    useStore.getState().openOnboarding('edit')
+    expect(useStore.getState().onboarding).toEqual({ step: 'clubs', draft: saved })
+  })
+
+  it('a half filled draft never changes the bag or the player', () => {
+    useStore.getState().openOnboarding()
+    useStore.getState().setOnboardingDraft(saved)
+    expect(useStore.getState().bag).toBeNull()
+  })
+
+  it('Done saves the draft as the bag, clears it and goes Home', () => {
+    useStore.setState({ screen: 'simulate' })
+    useStore.getState().openOnboarding()
+    useStore.getState().setOnboardingDraft(saved)
+    useStore.getState().finishOnboarding()
+    const s = useStore.getState()
+    expect(s.bag).toEqual(saved)
+    expect(s.onboarding).toBeNull()
+    expect(s.screen).toBe('home')
+  })
+
+  it('saves the draft and step, and loads them back', async () => {
+    const items = new Map<string, string>()
+    const before = useStore.persist.getOptions().storage
+    useStore.persist.setOptions({
+      storage: {
+        getItem: (k) => JSON.parse(items.get(k) ?? 'null'),
+        setItem: (k, v) => void items.set(k, JSON.stringify(v)),
+        removeItem: (k) => void items.delete(k),
+      },
+    })
+    try {
+      useStore.getState().openOnboarding()
+      useStore.getState().setOnboardingDraft(saved)
+      useStore.getState().setOnboardingStep('carries')
+      const text = items.get(LOG_STORAGE_KEY) ?? ''
+      useStore.setState(initialState)
+      items.set(LOG_STORAGE_KEY, text)
+      await useStore.persist.rehydrate()
+      expect(useStore.getState().onboarding).toEqual({ step: 'carries', draft: saved })
+      expect(useStore.getState().bag).toBeNull()
+    } finally {
+      useStore.persist.setOptions({ storage: before })
+    }
   })
 })

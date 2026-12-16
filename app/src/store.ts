@@ -8,7 +8,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 
 import { type Aim, resolveAim, TARGET_RESET_M } from './lib/aim'
 import { aimOptions, aimZone, goodAims } from './lib/aimZone'
-import type { Bag } from './lib/bag'
+import { type Bag, emptyBag } from './lib/bag'
 import { bagPlayer, isGolfer, playableClub } from './lib/bagPlayer'
 import { lieAt, policyAt, valueNearest } from './lib/grid'
 import type { Zone } from './lib/landingZone'
@@ -46,6 +46,12 @@ export interface State {
   samplePlayer: Player | null
   /** Part 36: the golfer's bag, or null before they set one up. Persisted. */
   bag: Bag | null
+  /**
+   * Part 36 slice 6: the onboarding in progress, or null. The draft is what the golfer has
+   * entered so far; it becomes `bag` only at Done, so a half filled bag never changes the
+   * player the caddie plans with. Persisted, so quitting halfway resumes at the same step.
+   */
+  onboarding: Onboarding | null
   bundle: HoleBundle | null
   ball: XY | null
   lieOverride: Lie | null
@@ -69,6 +75,12 @@ export interface State {
   setSamplePlayer: (p: Player) => void
   /** Part 36: replace the bag, and the player with it; null goes back to the sample golfer. */
   setBag: (bag: Bag | null) => void
+  /** Part 36: start onboarding, or resume the saved one. 'edit' restarts at the clubs step from the current bag. */
+  openOnboarding: (from?: 'edit') => void
+  setOnboardingStep: (step: OnboardingStep) => void
+  setOnboardingDraft: (draft: Bag) => void
+  /** Part 36: the draft becomes the bag, the saved onboarding is cleared, and the app goes Home. */
+  finishOnboarding: () => void
   setHole: (h: HoleId) => void
   setMode: (m: Mode) => void
   setTee: (name: string) => void
@@ -106,6 +118,15 @@ export interface State {
   setLearn: (on: boolean) => void
 }
 
+/** Part 36: the onboarding screens, in order. `review` only follows an import. */
+export type OnboardingStep = 'welcome' | 'clubs' | 'carries' | 'import' | 'review' | 'done'
+
+/** Part 36: where the golfer is in onboarding and what they have entered so far. */
+export interface Onboarding {
+  step: OnboardingStep
+  draft: Bag
+}
+
 export const initialState = {
   screen: 'home' as Screen,
   hole: 'toy' as HoleId,
@@ -114,6 +135,7 @@ export const initialState = {
   player: null,
   samplePlayer: null as Player | null,
   bag: null as Bag | null,
+  onboarding: null as Onboarding | null,
   bundle: null,
   ball: null,
   lieOverride: null,
@@ -163,11 +185,14 @@ function playerFor(sample: Player, bag: Bag | null): Player {
 export const LOG_STORAGE_KEY = 'caddie.log'
 
 /** What outlives the tab. */
-type Stored = Pick<State, 'logs' | 'learn' | 'scoreFix' | 'bag'>
+type Stored = Pick<State, 'logs' | 'learn' | 'scoreFix' | 'bag' | 'onboarding'>
 
-/** Storage version 1 had no bag (part 36). Everything else in it is kept. */
+/**
+ * Storage version 1 had no bag and version 2 no onboarding draft (part 36). Everything else in
+ * them is kept: logs, learn, scoreFix and the bag.
+ */
 export function migrateStored(old: unknown): Stored {
-  return { bag: null, ...(old as Omit<Stored, 'bag'>) }
+  return { bag: null, onboarding: null, ...(old as Omit<Stored, 'bag' | 'onboarding'>) }
 }
 
 /** `localStorage` when there is one (the browser), else a store that forgets (node, private mode). */
@@ -252,6 +277,26 @@ export const useStore = create<State>()(
   setBag: (bag) => {
     const { samplePlayer, player } = get()
     set({ bag, player: samplePlayer ? playerFor(samplePlayer, bag) : player, target: null, aimClub: null })
+  },
+  openOnboarding: (from) => {
+    const { bag, onboarding } = get()
+    if (from === 'edit') set({ onboarding: { step: 'clubs', draft: bag ?? emptyBag() } })
+    else if (!onboarding) set({ onboarding: { step: 'welcome', draft: bag ?? emptyBag() } })
+  },
+  setOnboardingStep: (step) => {
+    const { onboarding } = get()
+    if (onboarding) set({ onboarding: { ...onboarding, step } })
+  },
+  setOnboardingDraft: (draft) => {
+    const { onboarding } = get()
+    if (onboarding) set({ onboarding: { ...onboarding, draft } })
+  },
+  finishOnboarding: () => {
+    const { onboarding, setBag, setScreen } = get()
+    if (!onboarding) return
+    setBag(onboarding.draft)
+    set({ onboarding: null })
+    setScreen('home')
   },
   setHole: (hole) => set({ hole, sim: NO_SIM }),
   setMode: (mode) => set({ mode }),
@@ -440,11 +485,11 @@ export const useStore = create<State>()(
     }),
     {
       name: LOG_STORAGE_KEY,
-      version: 2,
+      version: 3,
       migrate: migrateStored,
       storage: createJSONStorage(logStorage),
-      // Only the log, the toggle and the bag outlive the tab; no player is ever written (part 15).
-      partialize: (s): Stored => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix, bag: s.bag }),
+      // Only the log, the toggle, the bag and the onboarding draft outlive the tab; no player is ever written (part 15).
+      partialize: (s): Stored => ({ logs: s.logs, learn: s.learn, scoreFix: s.scoreFix, bag: s.bag, onboarding: s.onboarding }),
     },
   ),
 )
